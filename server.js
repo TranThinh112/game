@@ -8,18 +8,49 @@ const app = express();
 const server = http.createServer(app);
 const wss = new Server({ server });
 
+app.disable('x-powered-by');
 app.use((req, res, next) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
   next();
 });
+
+// Keep legacy media URLs valid while the Vietnam map owns its package assets.
+const vietnamMapRoot = path.join(__dirname, 'public', 'maps', 'vietnam-63');
+app.use('/music', express.static(path.join(vietnamMapRoot, 'audio')));
+app.get('/background-music.json', (req, res) => {
+  res.sendFile(path.join(vietnamMapRoot, 'data', 'background-music.json'));
+});
+app.get('/province-music.json', (req, res) => {
+  res.sendFile(path.join(vietnamMapRoot, 'data', 'province-music.json'));
+});
+
+function sendEntryPage(req, res, next) {
+  try {
+    const shell = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+    const vietnamUi = fs.readFileSync(path.join(vietnamMapRoot, 'ui.html'), 'utf8');
+    const page = shell.replace('<!-- MAP_UI:vietnam-63 -->', vietnamUi);
+
+    if (page === shell) throw new Error('Vietnam map UI marker is missing from index.html');
+    res.type('html').send(page);
+  } catch (error) {
+    next(error);
+  }
+}
+
+// The shell stays map-agnostic while the active map owns the battle markup.
+app.get('/', sendEntryPage);
+app.get('/index.html', sendEntryPage);
 app.use(express.static(path.join(__dirname, 'public')));
-app.use(express.json());
+app.use(express.json({ limit: '32kb' }));
 
 // Endpoint proxy phát âm tiếng Việt chuẩn Google TTS (100% tiếng Việt, không bị chặn CORS)
 // Endpoint proxy phát âm tiếng Việt chuẩn Google TTS (tự động chia chunk nếu câu dài > 180 ký tự)
 app.get('/api/tts', async (req, res) => {
-  let text = (req.query.text || '').trim();
+  let text = String(req.query.text || '').trim();
   if (!text) return res.status(400).send('No text provided');
+  if (text.length > 2048) return res.status(413).send('Text is too long');
   
   const https = require('https');
 
@@ -47,6 +78,7 @@ app.get('/api/tts', async (req, res) => {
     return new Promise((resolve, reject) => {
       const url = 'https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=' + encodeURIComponent(part);
       https.get(url, {
+        timeout: 8000,
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
         }
@@ -57,6 +89,8 @@ app.get('/api/tts', async (req, res) => {
         const data = [];
         proxyRes.on('data', chunk => data.push(chunk));
         proxyRes.on('end', () => resolve(Buffer.concat(data)));
+      }).on('timeout', function () {
+        this.destroy(new Error('Google TTS timed out'));
       }).on('error', reject);
     });
   }
@@ -337,8 +371,9 @@ wss.on('connection', (ws) => {
 });
 
 const PORT = 5050;
-server.listen(PORT, () => {
-  console.log("[SERVER] Running at http://localhost:" + PORT);
+const HOST = process.env.HOST || '127.0.0.1';
+server.listen(PORT, HOST, () => {
+  console.log("[SERVER] Running at http://" + HOST + ":" + PORT);
 });
 
 

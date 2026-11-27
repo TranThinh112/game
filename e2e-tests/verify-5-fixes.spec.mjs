@@ -12,55 +12,50 @@ test.describe('Kiểm thử E2E xác nhận toàn bộ 5 lỗi đã được kh�
       // 1. Kiểm tra tỉnh có cấu hình (An Giang)
       const resAg = window.MusicService.playProvinceMusic('an_giang');
 
-      // 2. Kiểm tra tỉnh chưa có cấu hình (Hà Nội) -> xem cơ chế Fallback Hào Khí Việt Nam
+      // 2. Hà Nội is declared by the active map catalog and uses a local track.
       const resHn = window.MusicService.playProvinceMusic('ha_noi');
       const songHn = window.MusicService.getCurrentSong();
 
       return {
         resAg,
         resHn,
-        songHn: songHn ? { name: songHn.provinceName, videoId: songHn.youtubeVideoId, isFallback: songHn.isFallback } : null
+        songHn: songHn ? { name: songHn.provinceName, localAudioUrl: songHn.localAudioUrl, isFallback: songHn.isFallback } : null
       };
     });
 
     console.log('[TEST LỖI 1 RESULT]', playResult);
     expect(playResult.resAg).toBe(true);
     expect(playResult.resHn).toBe(true);
-    expect(playResult.songHn.isFallback).toBe(true);
+    expect(playResult.songHn.name).toBe('Hà Nội');
+    expect(playResult.songHn.localAudioUrl).toContain('/maps/vietnam-63/audio/');
+    expect(playResult.songHn.isFallback).not.toBe(true);
   });
 
   test('LỖI 2: Đặc quyền đầu trận & kế thừa khi chiếm Hà Nội / TP. HCM / Quân khu', async ({ page }) => {
     const permResults = await page.evaluate(() => {
-      const srcSelect = document.getElementById('select-source-prov');
-      const airBtn = document.getElementById('btn-air-strike');
-      const navyBtn = document.getElementById('btn-navy-strike');
+      const access = id => {
+        const rights = getLongRangePermissions(provinces.find(p => p.id === id));
+        return { air: rights.canAir, navy: rights.canNavy };
+      };
 
       // 1. Hà Nội đầu trận: Có Máy bay, KHÔNG có Tàu chiến
-      srcSelect.value = 'ha_noi';
-      updateStrikeButtonsVisibility();
-      const hanoi = { air: airBtn.style.display !== 'none', navy: navyBtn.style.display !== 'none' };
+      const hanoi = access('ha_noi');
 
       // 2. TP. HCM đầu trận: CÓ CẢ Máy bay VÀ Tàu chiến
-      srcSelect.value = 'tp_hcm';
-      updateStrikeButtonsVisibility();
-      const tphcm = { air: airBtn.style.display !== 'none', navy: navyBtn.style.display !== 'none' };
+      const tphcm = access('tp_hcm');
 
       // 3. Tỉnh nhỏ ven biển đầu trận (Hải Phòng): KHÔNG có Máy bay, KHÔNG có Tàu chiến
-      srcSelect.value = 'hai_phong';
-      updateStrikeButtonsVisibility();
-      const haiphongInitial = { air: airBtn.style.display !== 'none', navy: navyBtn.style.display !== 'none' };
+      const haiphongInitial = access('hai_phong');
 
       // 4. Giả lập Hải Phòng đánh chiếm được Hà Nội -> Kế thừa Không quân
       const hnProv = provinces.find(p => p.id === 'ha_noi');
       hnProv.ownerId = 'hai_phong';
-      updateStrikeButtonsVisibility();
-      const haiphongAfterHanoi = { air: airBtn.style.display !== 'none', navy: navyBtn.style.display !== 'none' };
+      const haiphongAfterHanoi = access('hai_phong');
 
       // 5. Giả lập Hải Phòng đánh chiếm được TP. HCM -> Kế thừa cả Hải quân
       const hcmProv = provinces.find(p => p.id === 'tp_hcm');
       hcmProv.ownerId = 'hai_phong';
-      updateStrikeButtonsVisibility();
-      const haiphongAfterTpHcm = { air: airBtn.style.display !== 'none', navy: navyBtn.style.display !== 'none' };
+      const haiphongAfterTpHcm = access('hai_phong');
 
       return {
         hanoi,
@@ -93,31 +88,51 @@ test.describe('Kiểm thử E2E xác nhận toàn bộ 5 lỗi đã được kh�
     expect(permResults.haiphongAfterTpHcm.navy).toBe(true);
   });
 
+  test('LỖI 2.1: Căn cứ quốc gia bị chiếm phải xưng danh tỉnh đang kiểm soát', async ({ page }) => {
+    const identities = await page.evaluate(() => {
+      const hanoi = provinces.find(p => p.id === 'ha_noi');
+      const hcm = provinces.find(p => p.id === 'tp_hcm');
+      const independentAir = getMajorBaseForceIdentity(hanoi, 'air', 'BỘ TƯ LỆNH THỦ ĐÔ');
+      hanoi.ownerId = 'hai_phong';
+      hcm.ownerId = 'hai_phong';
+
+      return {
+        independentAir,
+        air: getMajorBaseForceIdentity(hanoi, 'air', 'BỘ TƯ LỆNH THỦ ĐÔ'),
+        navy: getMajorBaseForceIdentity(hcm, 'navy', 'ĐẠI ĐÔ THỊ TP. HCM')
+      };
+    });
+
+    expect(identities.independentAir).toEqual({
+      commanderName: 'Hà Nội',
+      forceLabel: 'BỘ TƯ LỆNH THỦ ĐÔ',
+      isCaptured: false
+    });
+    expect(identities.air).toEqual({
+      commanderName: 'Hải Phòng',
+      forceLabel: 'KHÔNG QUÂN HẢI PHÒNG (KIỂM SOÁT HÀ NỘI)',
+      isCaptured: true
+    });
+    expect(identities.navy).toEqual({
+      commanderName: 'Hải Phòng',
+      forceLabel: 'HẢI QUÂN HẢI PHÒNG (KIỂM SOÁT TP. HCM)',
+      isCaptured: true
+    });
+  });
+
   test('LỖI 3: Logic mục tiêu pháo hạm & chuyển hướng khi chọn tỉnh nội địa', async ({ page }) => {
     const navalTargetTest = await page.evaluate(() => {
-      const srcSelect = document.getElementById('select-source-prov');
-      const tgtSelect = document.getElementById('select-target-prov');
-
-      // Cho TP. HCM phát động lệnh
-      srcSelect.value = 'tp_hcm';
+      matchHasStarted = true; battlePhase = 'battle'; window.isPreparationPhase = false; matchTimeRemaining = 420;
 
       // Giả lập Đắk Lắk (nội địa) chiếm được Phú Yên (ven biển)
       const py = provinces.find(p => p.id === 'phu_yen');
-      py.ownerId = 'dak_lak';
-
-      // Đưa option Đắk Lắk vào ô chọn mục tiêu
-      let opt = Array.from(tgtSelect.options).find(o => o.value === 'dak_lak');
-      if (!opt) {
-        opt = document.createElement('option');
-        opt.value = 'dak_lak';
-        opt.text = 'Đắk Lắk';
-        tgtSelect.appendChild(opt);
-      }
-      tgtSelect.value = 'dak_lak';
+      const dakLak = provinces.find(p => p.id === 'dak_lak');
+      const hcm = provinces.find(p => p.id === 'tp_hcm');
+      py.ownerId = dakLak.id;
       lastNavyStrike = 0; // reset cooldown
 
-      // Gọi lệnh pháo kích
-      triggerNavyStrikeOrder();
+      // The public comment command redirects an inland target to its controlled coast.
+      handleAction({ user: 'E2E', comment: hcm.plate + ' - ' + dakLak.plate + ' TC' });
       const latestNavy = navalMissions[navalMissions.length - 1];
 
       return {
@@ -143,7 +158,6 @@ test.describe('Kiểm thử E2E xác nhận toàn bộ 5 lỗi đã được kh�
       const air = airMissions[airMissions.length - 1];
 
       // Giả lập chạy 1 frame với deltaSec = 0.5s (tương đương 500ms)
-      window.lastFrameDeltaSec = 0.5;
       update(0.5);
 
       // Tiến độ phải tăng đúng bằng dtSec / 2.4s = 0.5 / 2.4 = ~0.208
@@ -165,6 +179,7 @@ test.describe('Kiểm thử E2E xác nhận toàn bộ 5 lỗi đã được kh�
     const queueTest = await page.evaluate(() => {
       speechQueue = [];
       isSpeechBusy = true; // Giả lập đang có 1 câu đang đọc
+      matchHasStarted = true; battlePhase = 'battle'; window.isPreparationPhase = false; isVoiceEnabled = true;
 
       const hn = provinces.find(p => p.id === 'ha_noi');
       const hp = provinces.find(p => p.id === 'hai_phong');

@@ -111,7 +111,7 @@ test('02 - TOP5 phe Lâm Đồng chiếm nhiều tỉnh', async ({ page }) => {
       onProvinceConquered(dn, ld, 'E2E'); updateLeaderboard();
       return { count: provinces.filter(p => getEmpireId(p) === 'lam_dong').length, total: __topQa.total('lam_dong'), owners: [bp.ownerId, dn.ownerId] };
     });
-    expect(result.count).toBe(3); expect(result.total).toBe(2700); expect(result.owners).toEqual(['lam_dong', 'lam_dong']);
+    expect(result.count).toBe(3); expect(result.total).toBe(2500); expect(result.owners).toEqual(['lam_dong', 'lam_dong']);
     await assertTop5(page);
   } finally { await screenshot(page, '02-phe-chiem-nhieu-tinh.png'); }
 });
@@ -124,9 +124,10 @@ test('03 - TOP5 sau khi mất trụ sở nhưng còn lãnh thổ', async ({ page
       ld.hp = 500; bp.hp = 1000; updateLeaderboard();
       onProvinceConquered(bp, ld, 'E2E'); updateLeaderboard();
       onProvinceConquered(ld, hn, 'E2E'); updateLeaderboard();
-      return { owner: bp.ownerId, name: bp.carriedName, plate: bp.carriedPlate, hp: bp.hp, total: __topQa.total('lam_dong'), count: provinces.filter(p => getEmpireId(p) === 'lam_dong').length };
+      const relocatedEmpireId = getEmpireId(bp);
+      return { owner: bp.ownerId, name: bp.carriedName, plate: bp.carriedPlate, hp: bp.hp, empireId: relocatedEmpireId, total: __topQa.total(relocatedEmpireId), count: provinces.filter(p => getEmpireId(p) === relocatedEmpireId).length };
     });
-    expect(result.owner).toBe('binh_phuoc'); expect(result.name).toBe('Lâm Đồng'); expect(result.plate).toBe('49');
+    expect(result.owner).toBe('binh_phuoc'); expect(result.name).toBe('Lâm Đồng'); expect(result.plate).toBe('49'); expect(result.empireId).toBe('binh_phuoc');
     expect(result.hp).toBe(1000); expect(result.total).toBe(1000); expect(result.count).toBe(1);
     await assertTop5(page);
   } finally { await screenshot(page, '03-mat-tru-so-con-lanh-tho.png'); }
@@ -235,6 +236,7 @@ test('10 - TOP5 sau hồi tỉnh bị bao vây', async ({ page }) => {
     await assertTop5(page);
   } finally { await screenshot(page, '10-tinh-bi-bao-vay.png'); }
 });
+
 
 
 

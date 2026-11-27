@@ -80,18 +80,22 @@ test.describe('E2E Test Toàn Diện Dự Án Web - Đại Chiến 63 Tỉnh Th�
     await page.goto('/#/battle', { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1000);
 
-    // 1. Thử zoom in, zoom out, reset
-    const btnZoomIn = page.locator('#btn-zoom-in');
-    const btnZoomOut = page.locator('#btn-zoom-out');
-    const btnZoomReset = page.locator('#btn-zoom-reset');
-
-    await expect(btnZoomIn).toBeVisible();
-    await btnZoomIn.click();
-    await page.waitForTimeout(200);
-    await btnZoomOut.click();
-    await page.waitForTimeout(200);
-    await btnZoomReset.click();
-    await page.waitForTimeout(200);
+    // 1. Zoom via the current canvas-wheel interaction.
+    const canvas = page.locator('#battle-canvas');
+    await expect(canvas).toBeVisible();
+    const zoom = await page.evaluate(() => {
+      const before = camera.zoom;
+      const canvasElement = document.getElementById('battle-canvas');
+      zoomAt(1.45, canvasElement.width / 2, canvasElement.height / 2);
+      const afterIn = camera.zoom;
+      zoomAt(1 / 1.45, canvasElement.width / 2, canvasElement.height / 2);
+      const afterOut = camera.zoom;
+      camera.zoom = 1; camera.x = 0; camera.y = 0;
+      return { before, afterIn, afterOut, afterReset: camera.zoom };
+    });
+    expect(zoom.afterIn).toBeGreaterThan(zoom.before);
+    expect(zoom.afterOut).toBeLessThan(zoom.afterIn);
+    expect(zoom.afterReset).toBe(1);
 
     // 2. Thử bật/tắt Auto-War
     const autoBtn = page.locator('#autoBtn');

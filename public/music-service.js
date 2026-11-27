@@ -16,11 +16,14 @@ const MusicService = (function(){
   // Load danh mục nhạc của 47 tỉnh/thành hát từ file province-music.json
   async function loadCatalog(){
     try {
-      const res = await fetch("/province-music.json");
+      const mapAssets = window.ACTIVE_MAP?.assets;
+      const catalogUrl = mapAssets?.provinceMusic || "/province-music.json";
+      const audioRoot = mapAssets?.audioRoot || "/music";
+      const res = await fetch(catalogUrl);
       if(res.ok){
         songsCatalog = await res.json();
-        console.log("[MusicService] Loaded " + songsCatalog.length + " province songs from province-music.json");
-        const invalid = songsCatalog.filter(song => song.localAudioUrl && !song.localAudioUrl.startsWith("/music/"));
+        console.log("[MusicService] Loaded " + songsCatalog.length + " province songs from " + catalogUrl);
+        const invalid = songsCatalog.filter(song => song.localAudioUrl && !song.localAudioUrl.startsWith(audioRoot + "/"));
         if(invalid.length){ console.warn("[MusicService] Cấu hình đường dẫn nhạc không hợp lệ:", invalid.map(song => song.provinceId)); }
       }
     } catch(e){
@@ -261,6 +264,8 @@ const MusicService = (function(){
     }
     if(localAudioPlayer){
       try {
+        localAudioPlayer.onended = null;
+        localAudioPlayer.onerror = null;
         localAudioPlayer.pause();
         localAudioPlayer.src = "";
       } catch(e){}
@@ -342,11 +347,12 @@ const MusicService = (function(){
     };
     localAudioPlayer.addEventListener('canplay', startLocalPlayback, { once: true });
     startLocalPlayback();
-    localAudioPlayer.addEventListener('error', () => {
+    localAudioPlayer.onerror = () => {
+      if(!localAudioPlayer || currentSong !== config) return;
       const code = localAudioPlayer && localAudioPlayer.error ? localAudioPlayer.error.code : 'UNKNOWN';
       console.error("[MusicService] Local audio ERROR " + code + ": " + src);
       if(typeof window.addWarLog === 'function') window.addWarLog("⚠️ [LỖI NHẠC] Không phát được file " + config.provinceName + " (mã " + code + ")", 'log-boss');
-    }, { once: true });
+    };
 
     const configDuration = Number(config.durationSeconds) || 35;
 

@@ -1,0 +1,112 @@
+
+  /* Pin live comments directly to the lower-right corner of the map. */
+  .overlay:not(.match-finish-overlay) {
+    left: 8px;
+    right: auto;
+    bottom: 42px;
+    width: 205px;
+    max-width: calc(100% - 16px);
+    align-items: flex-start;
+    z-index: 22;
+  }
+  @media (max-width: 720px) {
+    .overlay:not(.match-finish-overlay) {
+      left: 8px;
+      right: auto;
+      bottom: 42px;
+      width: 205px;
+      max-width: calc(100% - 16px);
+    }
+  }
+
+  /* Keep the end-of-music dialog independent from the chat overlay rules. */
+  .match-finish-overlay {
+    inset: 0;
+    width: auto;
+    max-width: none;
+    height: auto;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 120;
+  }
+  .match-finish-box {
+    width: min(360px, calc(100% - 8px));
+    max-width: 360px;
+    min-width: 0;
+    padding: 24px 22px 20px;
+    margin: 0;
+  }
+  .match-finish-box h2 {
+    font-size: clamp(22px, 5vw, 27px);
+    line-height: 1.18;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+  .match-finish-box p {
+    max-width: 280px;
+    margin: 11px auto 20px;
+    line-height: 1.45;
+  }
+  .match-finish-culture {
+    width: 100%;
+    margin: 0 auto 18px;
+    padding: 11px 12px;
+    border: 1px solid rgba(250, 204, 21, .35);
+    border-radius: 12px;
+    background: rgba(15, 23, 42, .72);
+    text-align: left;
+    box-shadow: inset 0 0 14px rgba(250, 204, 21, .06);
+  }
+  .match-finish-culture-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 8px;
+    color: #facc15;
+    font-size: 14px;
+    text-transform: uppercase;
+  }
+  .match-finish-culture-item {
+    display: grid;
+    gap: 2px;
+    margin-top: 7px;
+    color: #facc15;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .35px;
+    text-transform: uppercase;
+  }
+  .match-finish-culture-item strong {
+    color: #e2e8f0;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-transform: none;
+  }
+  .match-finish-actions {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .match-finish-actions button {
+    min-width: 0;
+    min-height: 48px;
+    padding: 10px 8px;
+    font-size: 11px;
+    line-height: 1.2;
+    letter-spacing: 0;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+  @media (max-width: 360px) {
+    .match-finish-box {
+      padding: 21px 16px 17px;
+    }
+    .match-finish-actions {
+      grid-template-columns: 1fr;
+    }
+  }

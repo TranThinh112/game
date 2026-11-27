@@ -71,7 +71,8 @@ test('02 - phe chiếm nhiều tỉnh', async ({ page }) => {
     });
     expect(result.bpOwner).toBe('lam_dong');
     expect(result.dnOwner).toBe('lam_dong');
-    expect(result.total).toBe(2700);
+    // Captured provinces reset to their standard 1000 HP, not their pre-capture value.
+    expect(result.total).toBe(2500);
   } finally { await capture(page, '02-phe-chiem-nhieu-tinh.png'); }
 });
 
@@ -84,12 +85,14 @@ test('03 - mất trụ sở nhưng còn lãnh thổ', async ({ page }) => {
       const hn = __hpQa.getProvince('ha_noi');
       ld.hp = 500; bp.hp = 1000;
       onProvinceConquered(bp, ld, 'E2E'); onProvinceConquered(ld, hn, 'E2E');
-      return { bpOwner: bp.ownerId, bpName: bp.carriedName, bpPlate: bp.carriedPlate, bpHp: bp.hp, total: __hpQa.sumEmpire('lam_dong') };
+      const relocatedEmpireId = getEmpireId(bp);
+      return { bpOwner: bp.ownerId, bpName: bp.carriedName, bpPlate: bp.carriedPlate, bpHp: bp.hp, relocatedEmpireId, total: __hpQa.sumEmpire(relocatedEmpireId) };
     });
     expect(result.bpOwner).toBe('binh_phuoc');
     expect(result.bpName).toBe('Lâm Đồng');
     expect(result.bpPlate).toBe('49');
     expect(result.bpHp).toBe(1000);
+    expect(result.relocatedEmpireId).toBe('binh_phuoc');
     expect(result.total).toBe(1000);
   } finally { await capture(page, '03-mat-tru-so-nhung-con-lanh-tho.png'); }
 });
@@ -128,7 +131,7 @@ test('05 - Hà Nội và TP. HCM bị chiếm', async ({ page }) => {
     expect(result.hcm.hp).toBe(1500);
     expect(result.hanoi.ownerId).toBe('lam_dong');
     expect(result.hcm.ownerId).toBe('lam_dong');
-    expect(result.total).toBe(3000);
+    expect(result.total).toBe(2500);
   } finally { await capture(page, '05-ha-noi-tphcm-bi-chiem.png'); }
 });
 

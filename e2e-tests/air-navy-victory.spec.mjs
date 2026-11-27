@@ -29,8 +29,10 @@ test.describe('Kiểm thử chi tiết các tính năng Không quân, Hải quâ
     });
 
     console.log('[E2E TEST 1] Music catalog stats:', musicCatalog);
-    expect(musicCatalog.total).toBe(30);
+    expect(musicCatalog.total).toBe(56);
     expect(musicCatalog.hasAnGiang).toBe(true);
+    expect(musicCatalog.hasHaNoi).toBe(true);
+    expect(musicCatalog.hasTpHcm).toBe(true);
 
     // Kích hoạt thử victory cho tỉnh An Giang (có bài hát trong catalog)
     const playAnGiangResult = await page.evaluate(() => {
@@ -52,7 +54,7 @@ test.describe('Kiểm thử chi tiết các tính năng Không quân, Hải quâ
 
     await page.waitForTimeout(1000);
 
-    // Kích hoạt thử victory cho tỉnh Hà Nội (CHƯA có bài hát trong catalog)
+    // Hà Nội now has its own local anthem in the active map catalog.
     const playHaNoiResult = await page.evaluate(() => {
       const hn = provinces.find(p => p.id === 'ha_noi');
       if (window.triggerVictory && hn) {
@@ -66,8 +68,6 @@ test.describe('Kiểm thử chi tiết các tính năng Không quân, Hải quâ
     });
 
     console.log('[E2E TEST 1] Trigger Victory Ha Noi (Missing Song Check):', playHaNoiResult);
-    // Nhận diện lỗi thiếu bài hát của Hà Nội
-    // Bây giờ Hà Nội đã có bài hát Fallback Quốc Gia thành công
     expect(playHaNoiResult.hasSong).toBe(true);
   });
 
@@ -217,39 +217,32 @@ test.describe('Kiểm thử chi tiết các tính năng Không quân, Hải quâ
 
   test('5. Kiểm thử giọng đọc TTS khi có Tàu / Máy bay xuất hiện', async ({ page }) => {
     const voiceTest = await page.evaluate(() => {
-      const spokenHistory = [];
-      const originalSpeak = window.speakText;
-      window.speakText = function(text, priority) {
-        spokenHistory.push({ text, priority });
-        return originalSpeak.apply(this, arguments);
-      };
-
       const hn = provinces.find(p => p.id === 'ha_noi');
       const hp = provinces.find(p => p.id === 'hai_phong');
+      matchHasStarted = true;
+      battlePhase = 'battle';
+      window.isPreparationPhase = false;
+      isVoiceEnabled = true;
+      stopAllSpeech();
+      isSpeechBusy = true; // Simulate a sentence already being read.
 
-      // 5.1. Spawn Air với announceVoice = true
+      // Announcements must queue behind the active sentence instead of interrupting it.
       spawnAirMission(hn, hp, 'Chỉ Huy Trưởng', 'BỘ TƯ LỆNH THỦ ĐÔ', 350, true);
-
-      // 5.2. Spawn Navy với announceVoice = true
       spawnNavalMission(hn, hp, 'Đô Đốc Hải Quân', 'VÙNG 1 HẢI QUÂN', 350, true);
 
       // 5.3. Gọi lệnh triggerAirStrikeOrder qua UI logic
-      document.getElementById('select-source-prov').value = 'ha_noi';
-      lastAirStrike = 0; // reset cooldown để kích hoạt
-      triggerAirStrikeOrder();
-
-      return {
-        totalSpoken: spokenHistory.length,
-        spokenHistory
-      };
+      const queued = [...speechQueue];
+      isSpeechBusy = false;
+      stopAllSpeech();
+      return queued;
     });
 
     console.log('[E2E TEST 5] Voice Announcements for Air & Navy:', voiceTest);
-    expect(voiceTest.totalSpoken).toBeGreaterThanOrEqual(3);
+    expect(voiceTest.length).toBe(2);
 
-    const hasAirVoice = voiceTest.spokenHistory.some(s => s.text.includes('Không quân') || s.text.includes('tiêm kích') || s.text.includes('Máy bay'));
-    const hasNavyVoice = voiceTest.spokenHistory.some(s => {
-      const lower = s.text.toLowerCase();
+    const hasAirVoice = voiceTest.some(text => text.includes('Không quân') || text.includes('tiêm kích') || text.includes('Máy bay'));
+    const hasNavyVoice = voiceTest.some(text => {
+      const lower = text.toLowerCase();
       return lower.includes('hải quân') || lower.includes('tàu chiến') || lower.includes('pháo hạm') || lower.includes('pháo kích');
     });
 

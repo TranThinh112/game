@@ -7,7 +7,7 @@ test.describe('E2E Test: Quy tắc điều quân khắt khe cho Comment', () => 
 
     const checkBorder = await page.evaluate(() => {
       // Bỏ qua giai đoạn chuẩn bị để kiểm tra logic giáp ranh trong giai đoạn tấn công
-      window.isPreparationPhase = false;
+      matchHasStarted = true; battlePhase = 'battle'; window.isPreparationPhase = false;
       // Đầu game: Phú Thọ (19) không giáp ranh Cà Mau (69)
       const logs = [];
       const origAddWarLog = window.addWarLog;
@@ -29,7 +29,7 @@ test.describe('E2E Test: Quy tắc điều quân khắt khe cho Comment', () => 
 
     const checkAir = await page.evaluate(() => {
       // Kiểm tra quyền chỉ huy sau khi hết 1p30s chuẩn bị.
-      window.isPreparationPhase = false;
+      matchHasStarted = true; battlePhase = 'battle'; window.isPreparationPhase = false; matchTimeRemaining = 420;
       const logs = [];
       const origAddWarLog = window.addWarLog;
       window.addWarLog = (msg, cls) => { logs.push(msg); origAddWarLog(msg, cls); };
@@ -51,7 +51,7 @@ test.describe('E2E Test: Quy tắc điều quân khắt khe cho Comment', () => 
 
     const checkNavy = await page.evaluate(() => {
       // Kiểm tra quyền chỉ huy sau khi hết 1p30s chuẩn bị.
-      window.isPreparationPhase = false;
+      matchHasStarted = true; battlePhase = 'battle'; window.isPreparationPhase = false; matchTimeRemaining = 420;
       const logs = [];
       const origAddWarLog = window.addWarLog;
       window.addWarLog = (msg, cls) => { logs.push(msg); origAddWarLog(msg, cls); };

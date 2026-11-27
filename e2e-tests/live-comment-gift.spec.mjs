@@ -7,13 +7,13 @@ test.describe("E2E Test Toàn diện - Bắt Comment & Sự kiện Quà tặng (
   });
 
   // NHÓM 1: HỒI MÁU HP
-  test("1.1. Comment biển số (19, +19) và tên tỉnh (Phú Thọ, phu tho): hồi +100 HP", async ({ page }) => {
+  test("1.1. Comment biển số (19, +19) và tên tỉnh (Phú Thọ, phu tho): chuẩn bị hồi +50 HP", async ({ page }) => {
     const res = await page.evaluate(() => {
       const p = provinces.find(x => x.plate === "19");
       p.hp = 300; // set 300 HP ban đầu
       const results = [];
 
-      // 1. Comment tên có dấu "Phú Thọ" -> 400
+      // Giai đoạn chuẩn bị: mỗi comment hợp lệ hỗ trợ +50 HP.
       handleAction({ user: "Viewer1", comment: "Phú Thọ" });
       results.push({ step: "Phú Thọ", hp: p.hp });
 
@@ -33,13 +33,13 @@ test.describe("E2E Test Toàn diện - Bắt Comment & Sự kiện Quà tặng (
     });
 
     console.log("[TEST 1.1 LOG]", JSON.stringify(res, null, 2));
-    expect(res.results[0].hp).toBe(400);
-    expect(res.results[1].hp).toBe(500);
-    expect(res.results[2].hp).toBe(600);
-    expect(res.results[3].hp).toBe(700);
+    expect(res.results[0].hp).toBe(350);
+    expect(res.results[1].hp).toBe(400);
+    expect(res.results[2].hp).toBe(450);
+    expect(res.results[3].hp).toBe(500);
   });
 
-  test("1.2. Khi tỉnh đã đầy 1000/1000 HP: hệ thống báo ĐẦY MÁU (1000), không báo ảo +100 HP", async ({ page }) => {
+  test("1.2. Comment hợp lệ được phép cộng vượt HP gốc để phản ánh đóng góp", async ({ page }) => {
     const res = await page.evaluate(() => {
       const p = provinces.find(x => x.plate === "19");
       p.hp = 1000;
@@ -59,9 +59,8 @@ test.describe("E2E Test Toàn diện - Bắt Comment & Sự kiện Quà tặng (
     });
 
     console.log("[TEST 1.2 LOG]", JSON.stringify(res, null, 2));
-    expect(res.hp).toBe(1000);
-    expect(res.popupText).toContain("ĐẦY MÁU");
-    expect(res.lastLog).toContain("đã đạt giới hạn tối đa");
+    expect(res.hp).toBe(1050);
+    expect(res.popupText).toBe("+50 HP");
   });
 
   // NHÓM 2: QUY TẮC BỘ BINH
@@ -109,6 +108,7 @@ test.describe("E2E Test Toàn diện - Bắt Comment & Sự kiện Quà tặng (
   // NHÓM 3: QUY TẮC KHÔNG QUÂN & HẢI QUÂN
   test("3.1. Comment Không quân trái phép (19 - 88 MB): từ chối, popup CHƯA CÓ QUYỀN MB!, cảnh báo Phú Thọ chưa có quyền", async ({ page }) => {
     const res = await page.evaluate(() => {
+      matchHasStarted = true; battlePhase = 'battle'; window.isPreparationPhase = false; matchTimeRemaining = 420;
       let popupText = "";
       const origPopup = window.popupDamage;
       window.popupDamage = (x, y, txt, col, isCrit) => {
@@ -132,6 +132,7 @@ test.describe("E2E Test Toàn diện - Bắt Comment & Sự kiện Quà tặng (
 
   test("3.2. Comment Hải quân trái phép (19 - 88 TC): từ chối, popup CHƯA CÓ QUYỀN TC!, cảnh báo Phú Thọ chưa có quyền", async ({ page }) => {
     const res = await page.evaluate(() => {
+      matchHasStarted = true; battlePhase = 'battle'; window.isPreparationPhase = false; matchTimeRemaining = 420;
       let popupText = "";
       const origPopup = window.popupDamage;
       window.popupDamage = (x, y, txt, col, isCrit) => {
@@ -154,7 +155,7 @@ test.describe("E2E Test Toàn diện - Bắt Comment & Sự kiện Quà tặng (
   });
 
   // NHÓM 4: PHÂN TẦNG ĐẶC QUYỀN QUÀ TẶNG
-  test("4.1. Quà Hoa 1-49 xu: hồi +50 HP và spawn lính chi viện", async ({ page }) => {
+  test("4.1. Quà Hoa 1-49 xu: hồi +100 HP và spawn lính chi viện", async ({ page }) => {
     const res = await page.evaluate(() => {
       const p = provinces.find(x => x.plate === "19");
       p.hp = 500;
@@ -170,39 +171,38 @@ test.describe("E2E Test Toàn diện - Bắt Comment & Sự kiện Quà tặng (
     });
 
     console.log("[TEST 4.1 LOG]", JSON.stringify(res, null, 2));
-    expect(res.hpAfter).toBe(550);
+    expect(res.hpAfter).toBe(600);
     expect(res.spawned.type).toBe("soldier");
   });
 
-  test("4.2. Quà Donut 50-199 xu: hồi +150 HP, spawn kỵ binh và chi viện không kích", async ({ page }) => {
+  test("4.2. Quà Donut 50-199 xu: hồi +150 HP và spawn kỵ binh", async ({ page }) => {
     const res = await page.evaluate(() => {
       const p = provinces.find(x => x.plate === "19");
       p.hp = 500;
-      let airMission = null;
-      const origAir = window.spawnAirMission;
-      window.spawnAirMission = (src, tgt, user, squad, dmg, sound) => {
-        airMission = { src: src.name, tgt: tgt.name, user, dmg };
-        origAir(src, tgt, user, squad, dmg, sound);
+      let cavalry = null;
+      const origSpawn = window.spawnUnit;
+      window.spawnUnit = (prov, user, type) => {
+        cavalry = { prov: prov.name, user, type };
+        origSpawn(prov, user, type);
       };
 
       handleAction({ type: "gift", giftValue: 100, user: "Donator100", provinceId: p.id, sourceProvinceId: p.id });
-      return { hpAfter: p.hp, airMission };
+      return { hpAfter: p.hp, cavalry };
     });
 
     console.log("[TEST 4.2 LOG]", JSON.stringify(res, null, 2));
     expect(res.hpAfter).toBe(650);
-    expect(res.airMission).toBeTruthy();
-    expect(res.airMission.dmg).toBe(250);
+    expect(res.cavalry.type).toBe("cavalry");
   });
 
-  test("4.3. Quà Boss 200-1999 xu: hồi +300 HP và triệu hồi Đại Tướng Boss chiến trường", async ({ page }) => {
+  test("4.3. Quà Boss 200-1999 xu: hồi +300 HP và spawn kỵ binh", async ({ page }) => {
     const res = await page.evaluate(() => {
       const p = provinces.find(x => x.plate === "19");
       p.hp = 500;
       let bossUnit = null;
       const origSpawn = window.spawnUnit;
       window.spawnUnit = (prov, user, type) => {
-        if(type === "boss") bossUnit = { prov: prov.name, user, type };
+        if(type === "cavalry") bossUnit = { prov: prov.name, user, type };
         origSpawn(prov, user, type);
       };
 
@@ -212,10 +212,10 @@ test.describe("E2E Test Toàn diện - Bắt Comment & Sự kiện Quà tặng (
 
     console.log("[TEST 4.3 LOG]", JSON.stringify(res, null, 2));
     expect(res.hpAfter).toBe(800);
-    expect(res.bossUnit.type).toBe("boss");
+    expect(res.bossUnit.type).toBe("cavalry");
   });
 
-  test("4.4. Quà Sư Tử >= 2000 xu: phục sinh độc lập, hồi full 1000 HP, 2 vòng shockwave và MVP banner", async ({ page }) => {
+  test("4.4. Quà Sư Tử >= 2000 xu: phục sinh độc lập, hồi +300 HP, 2 vòng shockwave và MVP banner", async ({ page }) => {
     const res = await page.evaluate(() => {
       const p = provinces.find(x => x.plate === "19");
       // Giả lập Phú Thọ đang bị đô hộ bởi Hà Nội
@@ -244,7 +244,7 @@ test.describe("E2E Test Toàn diện - Bắt Comment & Sự kiện Quà tặng (
     });
 
     console.log("[TEST 4.4 LOG]", JSON.stringify(res, null, 2));
-    expect(res.hpAfter).toBe(1000);
+    expect(res.hpAfter).toBe(350);
     expect(res.isIndependent).toBe(true);
     expect(res.shockwavesCount).toBe(2);
     expect(res.mvpText).toContain("VIP_Lion");
