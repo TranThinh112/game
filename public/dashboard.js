@@ -1225,14 +1225,12 @@ function handleRoute() {
     detailEl.style.display = "none";
 
     gameAppEl.style.display = "flex";
-
-    
-
-    setTimeout(() => {
-
+    const refreshBattleCanvas = () => {
       if (typeof resizeCanvas === "function") resizeCanvas();
-
-    }, 60);
+      if (typeof draw === "function") draw();
+    };
+    setTimeout(refreshBattleCanvas, 60);
+    setTimeout(refreshBattleCanvas, 220);
 
     return;
 
@@ -1549,6 +1547,7 @@ function launchBattleGame() {
   console.log("[ROUTER] Launching battle game for map:", mapId);
 
   if(typeof window.resetNewMatch === "function") window.resetNewMatch(true, true);
+  window._battleRouteFresh = true;
   navigateTo("#/battle/" + mapId);
 
 }
@@ -1582,3 +1581,4 @@ window.addEventListener("resize", () => {
     }
   }
 });
+

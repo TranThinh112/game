@@ -750,5 +750,47 @@
     "targetBaseVolume": 78,
     "fadeInMs": 5000,
     "fadeInDelaySeconds": 10
+  },
+{
+    "no": 49,
+    "provinceName": "Lâm Đồng",
+    "provinceId": "lam_dong",
+    "sourceType": "tiktok",
+    "sourceUrl": "https://www.tiktok.com/@chamvaotimmm/video/7615863482444942612",
+    "startTimeSeconds": 0,
+    "durationSeconds": 35,
+    "localAudioUrl": "/music/lam_dong.tiktok.m4a",
+    "initialVolume": 0.1,
+    "targetBaseVolume": 80,
+    "fadeInMs": 5000,
+    "fadeInDelaySeconds": 8
+  },
+{
+    "no": 70,
+    "provinceName": "Tây Ninh",
+    "provinceId": "tay_ninh",
+    "sourceType": "tiktok",
+    "sourceUrl": "https://www.tiktok.com/@tayninhtrongtoi/video/7341011142199758081",
+    "startTimeSeconds": 0,
+    "durationSeconds": 35,
+    "localAudioUrl": "/music/tay_ninh.tiktok.mp3",
+    "initialVolume": 0.1,
+    "targetBaseVolume": 78,
+    "fadeInMs": 5000,
+    "fadeInDelaySeconds": 8
+  },
+{
+    "no": 76,
+    "provinceName": "Quảng Ngãi",
+    "provinceId": "quang_ngai",
+    "sourceType": "tiktok",
+    "sourceUrl": "https://www.tiktok.com/@lilgoku_0/video/7698968843863166226",
+    "startTimeSeconds": 0,
+    "durationSeconds": 35,
+    "localAudioUrl": "/music/quang_ngai.tiktok.mp3",
+    "initialVolume": 0.1,
+    "targetBaseVolume": 78,
+    "fadeInMs": 5000,
+    "fadeInDelaySeconds": 8
   }
 ]
