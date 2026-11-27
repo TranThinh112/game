@@ -412,7 +412,7 @@
     "initialVolume": 0.1,
     "targetBaseVolume": 78,
     "fadeInMs": 5000,
-    "fadeInDelaySeconds": 13
+    "fadeInDelaySeconds": 8
   },
   {
     "no": 29,
@@ -761,7 +761,7 @@
     "durationSeconds": 35,
     "localAudioUrl": "/music/lam_dong.tiktok.m4a",
     "initialVolume": 0.1,
-    "targetBaseVolume": 80,
+    "targetBaseVolume": 82,
     "fadeInMs": 5000,
     "fadeInDelaySeconds": 8
   },
