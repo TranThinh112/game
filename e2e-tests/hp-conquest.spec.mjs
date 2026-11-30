@@ -86,11 +86,13 @@ test('03 - mất trụ sở nhưng còn lãnh thổ', async ({ page }) => {
       ld.hp = 500; bp.hp = 1000;
       onProvinceConquered(bp, ld, 'E2E'); onProvinceConquered(ld, hn, 'E2E');
       const relocatedEmpireId = getEmpireId(bp);
-      return { bpOwner: bp.ownerId, bpName: bp.carriedName, bpPlate: bp.carriedPlate, bpHp: bp.hp, relocatedEmpireId, total: __hpQa.sumEmpire(relocatedEmpireId) };
+      return { bpOwner: bp.ownerId, bpName: bp.carriedName, bpPlate: bp.carriedPlate, previousCapitalName: bp.previousCapitalName, originCapitalName: bp.originCapitalName, bpHp: bp.hp, relocatedEmpireId, total: __hpQa.sumEmpire(relocatedEmpireId) };
     });
     expect(result.bpOwner).toBe('binh_phuoc');
     expect(result.bpName).toBe('Lâm Đồng');
     expect(result.bpPlate).toBe('49');
+    expect(result.previousCapitalName).toBe('Lâm Đồng');
+    expect(result.originCapitalName).toBe('Lâm Đồng');
     expect(result.bpHp).toBe(1000);
     expect(result.relocatedEmpireId).toBe('binh_phuoc');
     expect(result.total).toBe(1000);
@@ -222,6 +224,162 @@ test('10 - tỉnh bị bao vây hoàn toàn', async ({ page }) => {
     expect(result.neighborCount).toBeGreaterThan(0); expect(result.first).toBe(true); expect(result.isEnclaveSafe).toBe(true);
     expect(result.hpAfterHeal).toBe(1000); expect(result.second).toBe(false); expect(result.hpAfterHighHp).toBe(1400); expect(result.color).toBe(result.masterColor);
   } finally { await capture(page, '10-tinh-bi-bao-vay.png'); }
+});
+
+test('11 - dời trụ sở nhiều lần ghi đúng nơi vừa rời đi', async ({ page }) => {
+  try {
+    await resetCase(page);
+    const result = await page.evaluate(() => {
+      const ld = __hpQa.getProvince('lam_dong');
+      const bp = __hpQa.getProvince('binh_phuoc');
+      const dn = __hpQa.getProvince('dong_nai');
+      const hn = __hpQa.getProvince('ha_noi');
+      onProvinceConquered(bp, ld, 'E2E');
+      onProvinceConquered(dn, ld, 'E2E');
+      ld._lastConqueredTime = 0;
+      onProvinceConquered(ld, hn, 'E2E');
+      bp._lastConqueredTime = 0;
+      onProvinceConquered(bp, hn, 'E2E');
+      return {
+        name: dn.name,
+        carriedName: dn.carriedName,
+        previousCapitalName: dn.previousCapitalName,
+        originCapitalName: dn.originCapitalName,
+        sourceLabel: getRelocatedCapitalSourceName(dn)
+      };
+    });
+    expect(result.name).toBe('Đồng Nai');
+    expect(result.carriedName).toBe('Lâm Đồng');
+    expect(result.previousCapitalName).toBe('Bình Phước');
+    expect(result.originCapitalName).toBe('Lâm Đồng');
+    expect(result.sourceLabel).toBe('Bình Phước');
+  } finally { await capture(page, '11-doi-tru-so-nhieu-lan.png'); }
+});
+
+test('12 - trụ sở quay về tỉnh gốc không còn nhãn dời trụ sở', async ({ page }) => {
+  try {
+    await resetCase(page);
+    const result = await page.evaluate(() => {
+      const bd = __hpQa.getProvince('binh_duong');
+      const dn = __hpQa.getProvince('dong_nai');
+      const hn = __hpQa.getProvince('ha_noi');
+      onProvinceConquered(dn, bd, 'E2E');
+      onProvinceConquered(bd, hn, 'E2E');
+      bd._lastConqueredTime = 0;
+      onProvinceConquered(bd, dn, 'E2E');
+      dn._lastConqueredTime = 0;
+      onProvinceConquered(dn, hn, 'E2E');
+      const tooltip = document.getElementById('map-tooltip');
+      const pos = geoToScreen(bd.center[0], bd.center[1]);
+      const rect = canvas.getBoundingClientRect();
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: rect.left + pos.x, clientY: rect.top + pos.y, bubbles: true }));
+      return {
+        ownerId: bd.ownerId,
+        carriedName: bd.carriedName || null,
+        carriedPlate: bd.carriedPlate || null,
+        isRelocatedCapital: Boolean(bd.isRelocatedCapital),
+        originCapitalName: bd.originCapitalName || null,
+        originCapitalId: bd.originCapitalId || null,
+        previousCapitalName: bd.previousCapitalName || null,
+        sourceLabel: getRelocatedCapitalSourceName(bd),
+        tooltipText: tooltip?.textContent || '',
+        hasReturnLog: matchWarHistory.some(x => x.text.includes('đưa trụ sở trở về [Bình Dương]'))
+      };
+    });
+    expect(result.ownerId).toBe('binh_duong');
+    expect(result.carriedName).toBeNull();
+    expect(result.carriedPlate).toBeNull();
+    expect(result.isRelocatedCapital).toBe(false);
+    expect(result.originCapitalName).toBeNull();
+    expect(result.originCapitalId).toBeNull();
+    expect(result.previousCapitalName).toBeNull();
+    expect(result.sourceLabel).toBe('');
+    expect(result.tooltipText).toContain('Bình Dương');
+    expect(result.tooltipText).toContain('[Độc lập]');
+    expect(result.tooltipText).not.toContain('Trụ sở dời từ Bình Dương');
+    expect(result.hasReturnLog).toBe(true);
+  } finally { await capture(page, '12-tru-so-quay-ve-tinh-goc.png'); }
+});
+
+test('13 - reset ván mới xóa toàn bộ metadata dời trụ sở', async ({ page }) => {
+  try {
+    await resetCase(page);
+    const result = await page.evaluate(() => {
+      const ld = __hpQa.getProvince('lam_dong');
+      const bp = __hpQa.getProvince('binh_phuoc');
+      const hn = __hpQa.getProvince('ha_noi');
+      onProvinceConquered(bp, ld, 'E2E');
+      onProvinceConquered(ld, hn, 'E2E');
+      const beforeReset = { carriedName: bp.carriedName, isRelocatedCapital: Boolean(bp.isRelocatedCapital) };
+      resetNewMatch(true);
+      return {
+        beforeReset,
+        ownerId: bp.ownerId,
+        carriedName: bp.carriedName || null,
+        carriedPlate: bp.carriedPlate || null,
+        isRelocatedCapital: Boolean(bp.isRelocatedCapital),
+        originCapitalName: bp.originCapitalName || null,
+        originCapitalId: bp.originCapitalId || null,
+        previousCapitalName: bp.previousCapitalName || null
+      };
+    });
+    expect(result.beforeReset.carriedName).toBe('Lâm Đồng');
+    expect(result.beforeReset.isRelocatedCapital).toBe(true);
+    expect(result.ownerId).toBe('binh_phuoc');
+    expect(result.carriedName).toBeNull();
+    expect(result.carriedPlate).toBeNull();
+    expect(result.isRelocatedCapital).toBe(false);
+    expect(result.originCapitalName).toBeNull();
+    expect(result.originCapitalId).toBeNull();
+    expect(result.previousCapitalName).toBeNull();
+  } finally { await capture(page, '13-reset-xoa-metadata-doi-tru-so.png'); }
+});
+
+test('14 - UI thủ phủ sau ba lần dời hiển thị tên Bình Dương', async ({ page }) => {
+  try {
+    await resetCase(page);
+    const result = await page.evaluate(() => {
+      const bd = __hpQa.getProvince('binh_duong');
+      const hcm = __hpQa.getProvince('tp_hcm');
+      const dn = __hpQa.getProvince('dong_nai');
+      const tn = __hpQa.getProvince('tay_ninh');
+      const hn = __hpQa.getProvince('ha_noi');
+      const clearCooldown = province => { province._lastConqueredTime = 0; };
+
+      onProvinceConquered(hcm, bd, 'E2E');
+      clearCooldown(bd); onProvinceConquered(bd, hn, 'E2E');
+      clearCooldown(hcm); onProvinceConquered(dn, hcm, 'E2E');
+      clearCooldown(hcm); onProvinceConquered(hcm, hn, 'E2E');
+      clearCooldown(dn); onProvinceConquered(tn, dn, 'E2E');
+      clearCooldown(dn); onProvinceConquered(dn, hn, 'E2E');
+
+      const select = document.createElement('select');
+      select.id = 'select-source-prov';
+      document.body.appendChild(select);
+      updateProvinceDropdownLabels();
+      const optionText = [...select.options].find(option => option.value === 'tay_ninh')?.textContent || '';
+
+      const pos = geoToScreen(tn.center[0], tn.center[1]);
+      const rect = canvas.getBoundingClientRect();
+      window.dispatchEvent(new MouseEvent('mousemove', { clientX: rect.left + pos.x, clientY: rect.top + pos.y, bubbles: true }));
+      return {
+        displayName: getProvinceDisplayName(tn),
+        optionText,
+        tooltipText: document.getElementById('map-tooltip')?.textContent || '',
+        carriedPlate: tn.carriedPlate,
+        previousCapitalName: tn.previousCapitalName
+      };
+    });
+    expect(result.displayName).toBe('Tây Ninh (Trụ sở Bình Dương)');
+    expect(result.optionText).toContain('Tây Ninh (Trụ sở Bình Dương)');
+    expect(result.optionText).not.toContain('(61)');
+    expect(result.optionText).not.toContain('Trụ sở dời từ');
+    expect(result.tooltipText).toContain('Tây Ninh (Trụ sở Bình Dương)');
+    expect(result.tooltipText).not.toContain('61');
+    expect(result.tooltipText).not.toContain('Trụ sở dời từ');
+    expect(result.carriedPlate).toBe('61');
+    expect(result.previousCapitalName).toBe('Đồng Nai');
+  } finally { await capture(page, '14-ui-tay-ninh-tru-so-binh-duong.png'); }
 });
 
 

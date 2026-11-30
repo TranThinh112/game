@@ -234,7 +234,6 @@ const MusicService = (function(){
       const fadeStartDelayMs = Math.max(0, (duration * 1000) - fadeDurationMs);
       fadeOutTimer = setTimeout(() => {
         console.log("[MusicService] 5s cuối: Giảm dần âm lượng (fade-out) cho " + config.provinceName);
-        if(typeof window.showMatchFinishPopup === "function") window.showMatchFinishPopup();
         fadeVolume(0, fadeDurationMs);
       }, fadeStartDelayMs);
 

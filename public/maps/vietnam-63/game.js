@@ -26,11 +26,20 @@ for(const [pid, rings] of Object.entries(VN_PROVINCE_POLYGONS)){
   PROVINCE_BOUNDS[pid] = { minLon, maxLon, minLat, maxLat };
 }
 
+let conquerBannerGeneration = 0;
+
+function clearConquerBanners(){
+  conquerBannerGeneration++;
+  const box = document.getElementById('conquer-banner-box');
+  if(box) box.replaceChildren();
+}
+
 // Hàm xử lý khi tỉnh bị đánh bại và chuyển quyền chiếm giữ
 function showConquerBanner(srcProv, tgtProv, conquerorUser){
   const box = document.getElementById('conquer-banner-box');
   if(!box) return;
 
+  const generation = conquerBannerGeneration;
   const banner = document.createElement('div');
   banner.className = 'conquer-banner';
   banner.innerHTML = 
@@ -48,8 +57,10 @@ function showConquerBanner(srcProv, tgtProv, conquerorUser){
   box.prepend(banner);
 
   setTimeout(function(){
-    banner.style.animation = 'bannerSlideOut 0.4s forwards';
+    if(generation !== conquerBannerGeneration) return;
+    banner.style.animation = 'conquerBannerHide 0.4s forwards';
     setTimeout(function(){
+      if(generation !== conquerBannerGeneration) return;
       if(banner.parentNode) banner.parentNode.removeChild(banner);
     }, 400);
   }, 4500);
@@ -415,7 +426,25 @@ let isSpeechBusy = false;
 let globalVoiceAudio = null;
 let speechPlaybackGeneration = 0;
 
-function stopAllSpeech(){ speechQueue = []; speechSegmentQueue = []; isSpeechBusy = false; stopCurrentSpeech(); }
+function updateUpcomingSpeechPanel(){
+  const state = document.getElementById('next-ai-speech-state');
+  const text = document.getElementById('next-ai-speech-text');
+  const queue = document.getElementById('next-ai-speech-queue');
+  if(!state || !text) return;
+
+  const next = speechQueue[0] || '';
+  state.textContent = next ? 'TIẾP THEO' : (isSpeechBusy ? 'ĐANG ĐỌC' : 'CHƯA CÓ THOẠI CHỜ');
+  state.classList.toggle('is-speaking', !next && isSpeechBusy);
+  state.classList.toggle('has-next', Boolean(next));
+  text.textContent = next || (isSpeechBusy ? 'AI đang đọc câu thoại hiện tại...' : 'AI chưa có câu thoại tiếp theo.');
+  if(queue){
+    queue.textContent = speechQueue.length > 1 ? '+' + (speechQueue.length - 1) + ' thoại đang chờ sau câu này' : '';
+  }
+}
+
+window.updateUpcomingSpeechPanel = updateUpcomingSpeechPanel;
+
+function stopAllSpeech(){ speechQueue = []; speechSegmentQueue = []; isSpeechBusy = false; stopCurrentSpeech(); updateUpcomingSpeechPanel(); }
 window.stopAllSpeech = stopAllSpeech;
 
 function stopCurrentSpeech(){
@@ -456,6 +485,7 @@ function speakText(text, priority = false){
     stopCurrentSpeech();
     speechQueue = [text];
     isSpeechBusy = false;
+    updateUpcomingSpeechPanel();
     processSpeechQueue();
     return;
   }
@@ -466,6 +496,7 @@ function speakText(text, priority = false){
   }
   if(speechQueue.includes(text)) return;
   speechQueue.push(text);
+  updateUpcomingSpeechPanel();
 
   if(!isSpeechBusy){
     processSpeechQueue();
@@ -473,15 +504,17 @@ function speakText(text, priority = false){
 }
 
 function processSpeechQueue(){
-  if((typeof isVictoryTriggered !== 'undefined') && isVictoryTriggered && !window._playingVictorySpeech){ speechQueue = []; isSpeechBusy = false; return; }
+  if((typeof isVictoryTriggered !== 'undefined') && isVictoryTriggered && !window._playingVictorySpeech){ speechQueue = []; isSpeechBusy = false; updateUpcomingSpeechPanel(); return; }
   if(speechQueue.length === 0){
     isSpeechBusy = false;
+    updateUpcomingSpeechPanel();
     return;
   }
   if(isSpeechBusy) return;
 
   isSpeechBusy = true;
   const text = speechQueue.shift();
+  updateUpcomingSpeechPanel();
   lastSpokenText = text;
   lastSpokenTime = Date.now();
 
@@ -502,6 +535,7 @@ function processSpeechQueue(){
       hasEnded = true;
       stopCurrentSpeech();
       isSpeechBusy = false;
+      updateUpcomingSpeechPanel();
       if(speechQueue.length === 0 && typeof window._onVictorySpeechComplete === 'function'){
         const done = window._onVictorySpeechComplete;
         window._onVictorySpeechComplete = null;
@@ -528,6 +562,7 @@ function processSpeechQueue(){
   } catch(e){
     stopCurrentSpeech();
     isSpeechBusy = false;
+    updateUpcomingSpeechPanel();
   }
 }
 
@@ -562,8 +597,8 @@ const PROVINCE_VICTORY_SPEECH = {
   "cao_bang": "Chúc mừng mười một Cao Bằng đã giành chiến thắng. Hào khí Pác Bó, cuồn cuộn thác Bản Giốc. Đậm đà vịt quay 7 vị, thạch đen Thạch An.",
   "bac_kan": "Đại thắng non sông! Chúc mừng chín mươi bảy Bắc Kạn đã xuất sắc thống nhất trọn vẹn Việt Nam! Non sông thu về một mối! Hòa mình vào bức tranh thủy mặc ngút ngàn của Vườn quốc gia Hồ Ba Bể, đậm vị thảo thơm từ Miến dong Na Rì và Tôm chua xứ núi!",
   "tuyen_quang": "Đại thắng non sông! Chúc mừng hai mươi hai Tuyên Quang đã xuất sắc thống nhất trọn vẹn Việt Nam! Non sông thu về một mối! Trở về cái nôi cách mạng Tân Trào lịch sử và lòng hồ thủy điện Na Hang thơ mộng, ngọt lịm múi Cam sành Hàm Yên hòa cùng Rượu ngô men lá!",
-  "thai_nguyen": "Đại thắng non sông! Chúc mừng hai mươi Thái Nguyên đã xuất sắc thống nhất trọn vẹn Việt Nam! Non sông thu về một mối! Khơi dậy hương sắc xứ Đệ nhất Danh trà soi bóng huyền thoại Hồ Núi Cốc, tinh tế từng giọt Trà móc câu Tân Cương xanh thắm hồn người!",
-  "lang_son": "Đại thắng non sông! Chúc mừng mười hai Lạng Sơn đã xuất sắc thống nhất trọn vẹn Việt Nam! Non sông thu về một mối! Vững vàng nơi phên dậu Đông Bắc với Cửa khẩu Quốc tế Hữu Nghị và Động Tam Thanh cổ kính, thơm lừng miếng Khâu nhục truyền thống cùng Vịt quay xứ Lạng!",
+  "thai_nguyen": "Chúc mừng hai mươi Thái Nguyên đã giành chiến thắng. Đất chè xanh bát ngát, Núi Cốc lộng mây ngàn. Vị trà thơm đượm ngọt, bánh dẻo bùi tình quê.",
+  "lang_son": "Chúc mừng mười hai Lạng Sơn đã giành chiến thắng. Đất biên cương ngút ngàn, Tam Thanh bóng núi thiêng. Vịt quay da giòn rụm, khâu nhục béo đậm đà.",
   "bac_giang": "Chúc mừng chín mươi tám Bắc Giang đã giành chiến thắng. Hào khí Yên Thế, xanh ngát rừng Tây Yên Tử. Ngọt thơm vải thiều Lục Ngạn, mì Chũ.",
   "quang_ninh": "Chúc mừng mười bốn Quảng Ninh đã giành chiến thắng. Hạ Long sóng ngọc biếc, Yên Tử đỉnh mây thiêng. Chả mực vàng thơm nức, ngán biển ngọt đậm đà.",
   "phu_tho": "Chúc mừng mười chín Phú Thọ đã giành chiến thắng. Âm vang trống đồng nơi Đất Tổ, rạng rỡ cội nguồn thời Vua Hùng. Thơm lừng xôi nếp gà nhiều cựa, giòn bùi rêu đá xứ Mường.",
@@ -584,10 +619,10 @@ const PROVINCE_VICTORY_SPEECH = {
   "quang_tri": "Chúc mừng bảy mươi tư Quảng Trị đã giành chiến thắng. Thành Cổ đất anh hùng, Thạch Hãn sáng ngàn năm. Thịt trâu trơng cay nóng, cháo bột ấm thơm lừng.",
   "thua_thien_hue": "Chúc mừng bảy mươi lăm Thừa Thiên Huế đã giành chiến thắng. Cổ kính cố đô, trầm mặc dòng sông Hương. Đậm đà bún bò, bánh bèo chén.",
   "da_nang": "Chúc mừng bốn mươi ba Đà Nẵng đã giành chiến thắng. Tự hào thành phố bên sông Hàn, Rực rỡ Cầu Rồng, xanh mát Sơn Trà, hùng vĩ Hải Vân. Nổi tiếng với mì Quảng.",
-  "quang_nam": "Đại thắng non sông! Chúc mừng chín mươi hai Quảng Nam đã xuất sắc thống nhất trọn vẹn Việt Nam! Non sông thu về một mối! Thả hồn theo ánh hoa đăng Phố cổ Hội An rêu phong và tháp cổ Thánh địa Mỹ Sơn, vương vấn phong vị đất Quảng qua bát Cao lầu sần sật cùng đĩa Bê thui Cầu Mống thơm lừng!",
+  "quang_nam": "Chúc mừng chín mươi hai Quảng Nam đã giành chiến thắng. Mỹ Sơn tháp mây ngàn, phố Hội ánh đèn vàng. Mì Quảng thơm nức tiếng, cao lầu đượm vị quê.",
   "quang_ngai": "Chúc mừng bảy mươi sáu Quảng Ngãi đã giành chiến thắng. Núi Ấn soi bóng ngọc, Lý Sơn sóng biển xanh. Tô don thơm ấm nóng, kẹo gương giòn đậm đà.",
-  "binh_dinh": "Chúc mừng bảy mươi bảy Bình Định đã giành chiến thắng. Hào khí Tây Sơn, uy nghiêm đất võ trời văn. Đậm đà chả ram tôm đất, bánh ít lá gai.",
-  "phu_yen": "Đại thắng non sông! Chúc mừng bảy mươi tám Phú Yên đã xuất sắc thống nhất trọn vẹn Việt Nam! Non sông thu về một mối! Đón luồng gió bình minh đầu tiên trên Mũi Điện Đại Lãnh và kỳ quan bazan Gành Đá Đĩa, đậm vị biển khơi với Mắt cá ngừ đại dương tiềm thuốc bắc và Bánh hỏi lòng heo!",
+  "binh_dinh": "Chúc mừng bảy mươi bảy Bình Định đã giành chiến thắng. Trời văn rạng danh xứ sở, đất võ hào khí Tây Sơn. Bánh ít lá gai dẻo bùi, nem chua Chợ Huyện đậm đà.",
+  "phu_yen": "Chúc mừng bảy mươi tám Phú Yên đã giành chiến thắng. Đá Đĩa vươn trùng khơi, Mũi Điện rạng đất trời. Xứ Nẫu tình đậm đà, cá ngừ nức lòng xa.",
   "khanh_hoa": "Chúc mừng bảy mươi chín Khánh Hòa đã giành chiến thắng. Đầu sóng Cực Đông, rực rỡ biển khơi. Nem nướng giòn rụm, tôm hùm ngọt tươi.",
   "ninh_thuan": "Đại thắng non sông! Chúc mừng tám mươi lăm Ninh Thuận đã xuất sắc thống nhất trọn vẹn Việt Nam! Non sông thu về một mối! Vượt gió ngàn chinh phục Núi Chúa hoang sơ và Vịnh Vĩnh Hy xanh trong như ngọc bích, thưởng trọn hương vị nắng gió qua chùm Nho mọng tím cùng đĩa Cừu nướng Phan Rang!",
   "binh_thuan": "Chúc mừng tám mươi sáu Bình Thuận đã giành chiến thắng. Bạt ngàn đồi cát bay, hiên ngang đảo Phú Quý. Thơm nồng nước mắm, ngọt mát thanh long.",
@@ -599,9 +634,9 @@ const PROVINCE_VICTORY_SPEECH = {
   "binh_phuoc": "Đại thắng non sông! Chúc mừng chín mươi ba Bình Phước đã xuất sắc thống nhất trọn vẹn Việt Nam! Non sông thu về một mối! Băng qua những cánh rừng bạt ngàn Vườn quốc gia Bù Gia Mập và Căn cứ địa Tà Thiết oanh liệt, giòn rụm bùi béo hạt ngọc đất đỏ Hạt điều rang củi trứ danh năm châu!",
   "tay_ninh": "Chúc mừng bảy mươi Tây Ninh đã giành chiến thắng. Bà Đen vờn đỉnh mây, Tòa Thánh ngời cõi thiêng. Bánh tráng phơi sương dẻo, bò tơ ngọt đậm đà.",
   "binh_duong": "Đại thắng non sông! Chúc mừng sáu mươi mốt Bình Dương đã xuất sắc thống nhất trọn vẹn Việt Nam! Non sông thu về một mối! Chuyển mình mạnh mẽ cùng nhịp thở công nghiệp hiện đại và Địa đạo Tam giác sắt kiên cường, ngọt lành quả ngọt Măng cụt Lái Thiêu cùng phong vị Nem chua truyền thống!",
-  "dong_nai": "Đại thắng non sông! Chúc mừng sáu mươi Đồng Nai đã xuất sắc thống nhất trọn vẹn Việt Nam! Non sông thu về một mối! Thả mình vào bản hòa ca thiên nhiên Vườn quốc gia Cát Tiên và Chiến khu Đ bạt ngàn, mát ngọt từng tép Bưởi da xanh Tân Triều hòa cùng hương thơm Mít tố nữ Long Khánh!",
+  "dong_nai": "Chúc mừng sáu mươi Đồng Nai đã giành chiến thắng. Trị An sóng mênh mang, Nam Cát Tiên bạt ngàn. Gỏi bưởi thơm ngọt thanh, gỏi cá ấm lòng người.",
   "ba_ria_vung_tau": "Chúc mừng bảy mươi hai Bà Rịa Vũng Tàu đã giành chiến thắng. Lộng gió Mũi Nghinh Phong, kiên trung Côn Đảo. Giòn rụm bánh khọt, tươi ngon gỏi cá mai.",
-  "tp_hcm": "Chúc mừng năm mươi Thành phố Hồ Chí Minh đã giành chiến thắng. Thành phố bên dòng sông Sài Gòn, thiêng liêng Bến Nhà Rồng. Thơm lừng cơm tấm sườn bì, giòn tan ổ bánh mì.",
+  "tp_hcm": "Chúc mừng năm mươi mốt Thành phố Hồ Chí Minh đã giành chiến thắng. Thành phố bên dòng sông Sài Gòn, thiêng liêng Bến Nhà Rồng. Thơm lừng cơm tấm sườn bì, giòn tan bánh mì.",
   "long_an": "Chúc mừng sáu mươi hai Long An đã giành chiến thắng. Xanh mướt rừng tràm Tân Lập, rực rỡ cửa ngõ phương Nam. Say nồng rượu đế Gò Đen, giòn rụm đậu phộng Đức Hòa.",
   "tien_giang": "Chúc mừng sáu mươi ba Tiền Giang đã giành chiến thắng. Bát ngát vườn cây trái Cái Bè, lộng gió biển Gò Công. Giòn rụm chả giò Mỹ Tho, đậm đà mắm còng xứ Gò.",
   "dong_thap": "Chúc mừng sáu mươi sáu Đồng Tháp đã giành chiến thắng! Tự hào đất sen hồng, Tràm Chim, Làng hoa Sa Đéc, Quýt hồng Lai Vung và Hủ tiếu Sa Đéc!",
@@ -816,6 +851,15 @@ function triggerVictory(winnerProv){
   if(iconEl && culture.icon) iconEl.textContent = culture.icon;
   if(landmarkEl && culture.landmark) landmarkEl.textContent = culture.landmark;
   if(specialtyEl && culture.specialty) specialtyEl.textContent = culture.specialty;
+  renderVictoryRearSupport(speechProvinceId);
+  window._activeVictoryRearSupport = Object.values(rearSupport)
+    .filter(item => item && item.provinceId === speechProvinceId && Number(item.hp) > 0)
+    .sort((a, b) => (Number(b.hp) || 0) - (Number(a.hp) || 0))
+    .map(item => ({
+      viewer: item.viewer || 'Khán giả',
+      avatar: item.avatar || '',
+      hp: Math.round(Number(item.hp) || 0)
+    }));
 
   // Phát một câu thoại độc bản đã lưu cho đúng tỉnh chiến thắng.
   playSoundEffect('conquer');
@@ -890,8 +934,8 @@ function launchVictoryFireworks(color){
   for(let i = 0; i < 30; i++){
     setTimeout(() => {
       if(!canvas) return;
-      const rx = Math.random() * canvas.width;
-      const ry = Math.random() * (canvas.height * 0.8) + 50;
+      const rx = Math.random() * canvasLogicalWidth;
+      const ry = Math.random() * (canvasLogicalHeight * 0.8) + 50;
       const randomCol = ['#facc15', '#38bdf8', '#ef4444', '#10b981', '#a855f7', color][Math.floor(Math.random() * 6)];
       effects.push({
         x: rx,
@@ -939,6 +983,35 @@ function checkAndHealEnclaves(){
   return healedAny;
 }
 
+function clearRelocatedCapitalMetadata(prov){
+  if(!prov) return;
+  delete prov.carriedPlate;
+  delete prov.carriedName;
+  delete prov.isRelocatedCapital;
+  delete prov.originCapitalName;
+  delete prov.originCapitalId;
+  delete prov.previousCapitalName;
+}
+
+function getRelocatedCapitalSourceName(prov){
+  if(!prov || !prov.isRelocatedCapital) return '';
+  const sourceName = prov.previousCapitalName || prov.originCapitalName || '';
+  if(sourceName && sourceName !== prov.name) return sourceName;
+  if(!sourceName && prov.carriedPlate && prov.carriedPlate !== prov.plate){
+    return 'tỉnh ' + prov.carriedPlate;
+  }
+  return '';
+}
+
+function getProvinceDisplayName(prov){
+  if(!prov) return '';
+  const capitalIdentity = prov.isRelocatedCapital && (prov.carriedName || prov.originCapitalName);
+  if(capitalIdentity && capitalIdentity !== prov.name){
+    return prov.name + ' (Trụ sở ' + capitalIdentity + ')';
+  }
+  return prov.displayName || prov.name || '';
+}
+
 function onProvinceConquered(tgtProv, conquerorProv, conquerorUser){
   // 1. Kiểm tra cơ bản
   if(!tgtProv || !conquerorProv || tgtProv.id === conquerorProv.id) return;
@@ -974,21 +1047,30 @@ function onProvinceConquered(tgtProv, conquerorProv, conquerorUser){
   // Nếu tỉnh vừa mất chính là thủ phủ đầu não (formerEmpireId === tgtProv.id):
   // Thế lực KHÔNG HỀ BỊ TIÊU DIỆT nếu vẫn còn ít nhất 1 tỉnh thuộc quyền!
   if(tgtProv.id === formerEmpireId && survivingLands.length > 0){
-    // Chọn căn cứ kế vị tiếp quản làm đầu não mới
-    const newCapital = survivingLands[0];
-    const newCapitalId = newCapital.id;
-
-    // Kế thừa danh xưng, cờ hiệu và BIỂN SỐ XE của Đế chế (Đánh dấu dời trụ sở)
-    const baseOriginName = tgtProv.originCapitalName || tgtProv.name;
+    const baseOriginName = tgtProv.originCapitalName || tgtProv.carriedName || tgtProv.name;
     const baseOriginId = tgtProv.originCapitalId || tgtProv.id;
+    const previousCapitalName = tgtProv.name;
+
+    // Nếu đã tái chiếm được thủ phủ gốc, ưu tiên đưa trụ sở trở về thay vì
+    // chọn một tỉnh khác theo thứ tự cố định trong danh sách.
+    const newCapital = survivingLands.find(p => p.id === baseOriginId) || survivingLands[0];
+    const newCapitalId = newCapital.id;
+    const returnedToOrigin = newCapitalId === baseOriginId;
+
     newCapital.ownerId = newCapitalId;
     newCapital.ownerName = baseOriginName;
-    newCapital.carriedName = baseOriginName;
-    newCapital.carriedPlate = formerEmpirePlate;
     newCapital.color = formerEmpireColor;
-    newCapital.isRelocatedCapital = true;
-    newCapital.originCapitalName = baseOriginName;
-    newCapital.originCapitalId = baseOriginId;
+
+    if(returnedToOrigin){
+      clearRelocatedCapitalMetadata(newCapital);
+    } else {
+      newCapital.carriedName = baseOriginName;
+      newCapital.carriedPlate = formerEmpirePlate;
+      newCapital.isRelocatedCapital = true;
+      newCapital.originCapitalName = baseOriginName;
+      newCapital.originCapitalId = baseOriginId;
+      newCapital.previousCapitalName = previousCapitalName;
+    }
 
     // Chuyển toàn bộ các tỉnh còn lại về quy phục dưới trướng căn cứ mới (giữ trọn tên gốc)
     survivingLands.forEach(p => {
@@ -997,8 +1079,13 @@ function onProvinceConquered(tgtProv, conquerorProv, conquerorUser){
       p.color = formerEmpireColor;
     });
 
-    addWarLog('⚡ [' + formerEmpireName + '] mất thành chính [' + tgtProv.name + '] nhưng đã dời trụ sở kèm biển số [' + formerEmpirePlate + '] về [' + newCapital.name + '], bảo toàn toàn bộ ' + survivingLands.length + ' địa bàn còn lại!', 'log-alert');
-    speakText(formerEmpireName + ' chuyển căn cứ về ' + newCapital.name + '!');
+    if(returnedToOrigin){
+      addWarLog('⚡ [' + formerEmpireName + '] mất thành chính [' + tgtProv.name + '] nhưng đã đưa trụ sở trở về [' + newCapital.name + '], bảo toàn toàn bộ ' + survivingLands.length + ' địa bàn còn lại!', 'log-alert');
+      speakText(formerEmpireName + ' đưa trụ sở trở về ' + newCapital.name + '!');
+    } else {
+      addWarLog('⚡ [' + formerEmpireName + '] mất thành chính [' + tgtProv.name + '] nhưng đã dời trụ sở kèm biển số [' + formerEmpirePlate + '] về [' + newCapital.name + '], bảo toàn toàn bộ ' + survivingLands.length + ' địa bàn còn lại!', 'log-alert');
+      speakText(formerEmpireName + ' chuyển căn cứ về ' + newCapital.name + '!');
+    }
   }
 
   // =========================================================================
@@ -1006,8 +1093,10 @@ function onProvinceConquered(tgtProv, conquerorProv, conquerorUser){
   // =========================================================================
   tgtProv.ownerId = conquerorEmpireId;
   tgtProv.ownerName = conquerorEmpireName;
-  tgtProv.color = conquerorEmpireProv.color; // Đồng bộ màu của Đế chế cai trị
-  tgtProv._conqueredColor = conquerorEmpireProv.color;
+  // TP. HCM giữ màu đỏ khi mở rộng ra ngoài QK7; màu hồng chỉ dành cho lãnh thổ QK7.
+  const conquerorMajorColor = conquerorEmpireId === 'tp_hcm' ? '#ef4444' : conquerorEmpireProv.color;
+  tgtProv.color = conquerorMajorColor;
+  tgtProv._conqueredColor = conquerorMajorColor;
   tgtProv._conqueredAt = now;
   tgtProv._lastConqueredTime = now;
   tgtProv.hp = (tgtProv.id === "ha_noi" || tgtProv.id === "tp_hcm") ? 1500 : 1000; // Khôi phục HP chuẩn theo tỉnh
@@ -1016,10 +1105,7 @@ function onProvinceConquered(tgtProv, conquerorProv, conquerorUser){
   units = units.filter(u => u.targetProvId !== tgtProv.id);
   airMissions = airMissions.filter(m => !m.tgtProv || m.tgtProv.id !== tgtProv.id);
   navalMissions = navalMissions.filter(m => !m.tgtProv || m.tgtProv.id !== tgtProv.id);
-  delete tgtProv.carriedPlate;
-  delete tgtProv.carriedName;
-  delete tgtProv.isRelocatedCapital;
-  delete tgtProv.originCapitalName;
+  clearRelocatedCapitalMetadata(tgtProv);
 
   // Kiểm tra cựu chủ quyền (Đế chế A) còn tỉnh nào trên bản đồ không:
   const remainingFormerLands = provinces.filter(p => getEmpireId(p) === formerEmpireId);
@@ -1056,6 +1142,19 @@ function onProvinceConquered(tgtProv, conquerorProv, conquerorUser){
     triggerSmartAutoZoom(tgtProv, "conquer");
   } else if(survivingLands.length === 0){
     // Nếu cựu thế lực thực sự không còn bất kỳ tỉnh nào (0 tỉnh) => Mới công bố tiêu diệt hoàn toàn
+    eliminatedEmpires.add(formerEmpireId);
+    // Remove stale viewer bindings, queued gifts, and support rows for the eliminated faction.
+    for(const [userKey, provinceId] of userProvinceMap.entries()){
+      if(provinceId === tgtProv.id){
+        eliminatedViewerKeys.add(userKey);
+        userProvinceMap.delete(userKey);
+        pendingGiftEvents.delete(userKey);
+      }
+    }
+    for(const key of Object.keys(rearSupport)){
+      if(rearSupport[key]?.provinceId === tgtProv.id) delete rearSupport[key];
+    }
+    if(typeof updateLeaderboard === 'function') updateLeaderboard();
     const wipedMsg = "💀 [" + formerEmpireName + "] ĐÃ BỊ TIÊU DIỆT HOÀN TOÀN TRÊN BẢN ĐỒ!";
     addWarLog(wipedMsg, "log-alert");
     addChat("HỆ THỐNG", "💀 " + formerEmpireName + " đã chính thức bị loại khỏi cuộc chiến!");
@@ -1259,6 +1358,11 @@ function spawnNavalMission(srcProv, tgtProv, commanderName, zoneName, customDmg 
 }
 
 function isLongRangeStrikeUnlocked(){ return matchHasStarted && battlePhase === 'battle' && (10 * 60 - matchTimeRemaining) >= 180; }
+window.getLongRangeStrikeRemainingSeconds = function(){
+  if(isLongRangeStrikeUnlocked()) return 0;
+  if(!matchHasStarted || battlePhase === 'idle') return 180;
+  return Math.max(0, 180 - Math.max(0, (10 * 60) - matchTimeRemaining));
+};
 
 function getLongRangePermissions(srcProv){
   if(!srcProv) return { canAir: false, canNavy: false, empireProvs: [] };
@@ -1267,6 +1371,11 @@ function getLongRangePermissions(srcProv){
   const canAir = empireProvs.some(p => p.id === 'ha_noi' || p.id === 'tp_hcm') || isEmpireCompletedAnyZone(empireId);
   const canNavy = empireProvs.some(p => p.id === 'tp_hcm');
   return { canAir, canNavy, empireProvs };
+}
+
+function getNavyStrikeBase(empireProvs){
+  return empireProvs.find(p => p.id === 'tp_hcm')
+    || empireProvs.find(p => coastalProvinces.has(p.id));
 }
 
 // A captured national base keeps its capability, but its force must bear the
@@ -1374,7 +1483,7 @@ function triggerNavyStrikeOrder(){
   const myEmpireProvinces = getEmpireProvinces(empireId);
 
   // Kiểm tra phe này có tỉnh nào giáp biển không (Hà Nội là nội địa, không có biển)
-  const coastalBase = myEmpireProvinces.find(p => coastalProvinces.has(p.id));
+  const coastalBase = getNavyStrikeBase(myEmpireProvinces);
   if(!coastalBase){
     alert("⚓ [" + (currentSrc.carriedName || currentSrc.name) + "] không giáp biển và chưa kiểm soát căn cứ ven biển nào để điều động pháo hạm hải quân!");
     return;
@@ -1461,14 +1570,18 @@ function checkZoneCompletion(empireProv){
 
 const canvas = document.getElementById('battle-canvas');
 const ctx    = canvas.getContext('2d');
+const CANVAS_RENDER_SCALE = Math.min(2, Math.max(1.75, window.devicePixelRatio || 1));
+let canvasLogicalWidth = 0;
+let canvasLogicalHeight = 0;
 const tooltip = document.getElementById('map-tooltip');
 
 /* ----------------- CAMERA ZOOM & PAN 2D SYSTEM ----------------- */
 /* ----------------- CAMERA ZOOM & PAN 2D SYSTEM ----------------- */
+const DEFAULT_MAP_ZOOM = 1.05;
 const camera = {
   x: 0,
   y: 0,
-  zoom: 1.0,
+  zoom: DEFAULT_MAP_ZOOM,
   minZoom: 1.0,  // Không cho thu nhỏ nhỏ hơn 1.0 để bản đồ luôn hiển thị trọn vẹn màn hình
   maxZoom: 4.5,
   isDragging: false,
@@ -1480,16 +1593,16 @@ const camera = {
 
 // Hàm giới hạn phạm vi dịch chuyển (Clamp Camera Pan Bounds):
 function clampCamera(){
-  const cy = canvas.height / 2;
+  const cy = canvasLogicalHeight / 2;
   const zoomMargin = Math.max(0, camera.zoom - 1.0);
-  const maxPanX = (zoomMargin > 0.05) ? (canvas.width * zoomMargin) / (1.6 * camera.zoom) + 40 : 30;
+  const maxPanX = (zoomMargin > 0.05) ? (canvasLogicalWidth * zoomMargin) / (1.6 * camera.zoom) + 40 : 30;
 
   // KHÓA TUYỆT ĐỐI MÉP PHÍA BẮC: Vết cắt Trung Quốc luôn dính chặt mép trên (y <= 0)
   // Khi zoom = 1.0: camera.y tối đa = 0 (tuyệt đối không cho kéo lộ khoảng trống phía trên)
   // Khi zoom > 1.0: camera.y tối đa cho phép mép cắt chạm đúng đỉnh màn hình (y = 0), không bao giờ lọt khoảng trống
   const maxPanUp = (camera.zoom > 1.001) ? Math.max(0, cy * (1 - 1 / camera.zoom)) : 0;
   // Giới hạn kéo lên phía Nam
-  const maxPanDown = (zoomMargin > 0.05) ? (canvas.height * zoomMargin) / (1.1 * camera.zoom) + 60 : 40;
+  const maxPanDown = (zoomMargin > 0.05) ? (canvasLogicalHeight * zoomMargin) / (1.1 * camera.zoom) + 60 : 40;
 
   camera.x = Math.max(-maxPanX, Math.min(maxPanX, camera.x));
   camera.y = Math.max(-maxPanDown, Math.min(maxPanUp, camera.y));
@@ -1500,7 +1613,7 @@ const autoCam = {
   active: false,
   targetX: 0,
   targetY: 0,
-  targetZoom: 1.0,
+  targetZoom: DEFAULT_MAP_ZOOM,
   holdUntil: 0,
   returning: false,
   lastTriggerTime: 0,
@@ -1534,18 +1647,18 @@ function triggerSmartAutoZoom(targetProv, reason = 'attack'){
   const worldX = baseOffsetX + normX * ((GEO_BOUNDS.maxLon - GEO_BOUNDS.minLon) * 1.02 * baseScale);
   const worldY = baseOffsetY + normY * ((GEO_BOUNDS.maxLat - GEO_BOUNDS.minLat) * baseScale);
 
-  const cx = canvas.width / 2;
-  const cy = canvas.height / 2;
+  const cx = canvasLogicalWidth / 2;
+  const cy = canvasLogicalHeight / 2;
 
   const targetZ = isConquer ? 1.70 : 1.58;
   let desiredCamX = cx - worldX;
   let desiredCamY = cy - worldY;
 
-  const cyA = canvas.height / 2;
+  const cyA = canvasLogicalHeight / 2;
   const zoomMargin = Math.max(0, targetZ - 1.0);
-  const maxPanX = (canvas.width * zoomMargin) / (1.6 * targetZ) + 40;
+  const maxPanX = (canvasLogicalWidth * zoomMargin) / (1.6 * targetZ) + 40;
   const maxPanUp = Math.max(0, cyA * (1 - 1 / targetZ));
-  const maxPanDown = (canvas.height * zoomMargin) / (1.1 * targetZ) + 60;
+  const maxPanDown = (canvasLogicalHeight * zoomMargin) / (1.1 * targetZ) + 60;
   desiredCamX = Math.max(-maxPanX, Math.min(maxPanX, desiredCamX));
   desiredCamY = Math.max(-maxPanDown, Math.min(maxPanUp, desiredCamY));
 
@@ -1574,7 +1687,7 @@ function updateAutoCamera(){
     autoCam.returning = true;
     autoCam.targetX = 0;
     autoCam.targetY = 0;
-    autoCam.targetZoom = 1.0;
+    autoCam.targetZoom = DEFAULT_MAP_ZOOM;
   }
 
   // Chuyển động lướt êm ái (Smooth Easing ~0.06)
@@ -1586,8 +1699,8 @@ function updateAutoCamera(){
   clampCamera();
 
   // Trở về toàn cảnh hoàn tất
-  if(autoCam.returning && Math.abs(camera.zoom - 1.0) < 0.02 && Math.abs(camera.x) < 3 && Math.abs(camera.y) < 3){
-    camera.zoom = 1.0;
+  if(autoCam.returning && Math.abs(camera.zoom - DEFAULT_MAP_ZOOM) < 0.02 && Math.abs(camera.x) < 3 && Math.abs(camera.y) < 3){
+    camera.zoom = DEFAULT_MAP_ZOOM;
     camera.x = 0;
     camera.y = 0;
     autoCam.active = false;
@@ -1612,9 +1725,9 @@ let baseOffsetY = 0;
 
 function updateBaseProjection(){
   const pad = 12;
-  const availW = canvas.width - pad * 2;
+  const availW = canvasLogicalWidth - pad * 2;
   // Giữ trọn chiều cao bản đồ sát đỉnh màn hình, không để khoảng trống thừa phía trên
-  const availH = canvas.height - pad;
+  const availH = canvasLogicalHeight - pad;
 
   const geoW = (GEO_BOUNDS.maxLon - GEO_BOUNDS.minLon) * 1.02;
   const geoH = (GEO_BOUNDS.maxLat - GEO_BOUNDS.minLat);
@@ -1624,7 +1737,7 @@ function updateBaseProjection(){
   baseScale = Math.min(scaleX, scaleY);
 
   const drawW = geoW * baseScale;
-  baseOffsetX = (canvas.width - drawW) / 2;
+  baseOffsetX = (canvasLogicalWidth - drawW) / 2;
   // Đẩy đỉnh biên giới phía Bắc chạm sát mép đỉnh canvas (y = 0), triệt tiêu hoàn toàn khoảng đen trên đầu
   baseOffsetY = 0.85 * baseScale;
 }
@@ -1638,8 +1751,8 @@ function geoToScreen(lon, lat){
   const worldY = baseOffsetY + normY * ((GEO_BOUNDS.maxLat - GEO_BOUNDS.minLat) * baseScale);
 
   // Áp dụng Camera Zoom & Pan quanh tâm màn hình
-  const cx = canvas.width / 2;
-  const cy = canvas.height / 2;
+  const cx = canvasLogicalWidth / 2;
+  const cy = canvasLogicalHeight / 2;
 
   const screenX = cx + (worldX - cx + camera.x) * camera.zoom;
   const screenY = cy + (worldY - cy + camera.y) * camera.zoom;
@@ -1649,8 +1762,8 @@ function geoToScreen(lon, lat){
 
 // Chuyển đổi Tọa độ Màn hình về Tọa độ Thế giới
 function screenToWorld(sx, sy){
-  const cx = canvas.width / 2;
-  const cy = canvas.height / 2;
+  const cx = canvasLogicalWidth / 2;
+  const cy = canvasLogicalHeight / 2;
   const wx = (sx - cx) / camera.zoom + cx - camera.x;
   const wy = (sy - cy) / camera.zoom + cy - camera.y;
   return { x: wx, y: wy };
@@ -1681,8 +1794,14 @@ function isPointInPolygon(px, py, ring){
 let hoveredProv = null;
 
 function resizeCanvas(){
-  canvas.width = canvas.clientWidth || canvas.parentElement.clientWidth;
-  canvas.height = canvas.clientHeight || (canvas.parentElement.clientHeight - 90);
+  canvasLogicalWidth = canvas.clientWidth || canvas.parentElement.clientWidth;
+  canvasLogicalHeight = canvas.clientHeight || (canvas.parentElement.clientHeight - 90);
+
+  // Render above CSS resolution so OBS/TikTok Live receives a crisp canvas.
+  canvas.width = Math.round(canvasLogicalWidth * CANVAS_RENDER_SCALE);
+  canvas.height = Math.round(canvasLogicalHeight * CANVAS_RENDER_SCALE);
+  ctx.setTransform(CANVAS_RENDER_SCALE, 0, 0, CANVAS_RENDER_SCALE, 0, 0);
+  ctx.imageSmoothingEnabled = true;
   updateBaseProjection();
 }
 window.addEventListener('resize', resizeCanvas);
@@ -1725,8 +1844,8 @@ function getProvinceAtScreenPos(sx, sy){
 }
 
 function zoomAt(factor, sx, sy){
-  const cx = canvas.width / 2;
-  const cy = canvas.height / 2;
+  const cx = canvasLogicalWidth / 2;
+  const cy = canvasLogicalHeight / 2;
   const newZoom = Math.min(camera.maxZoom, Math.max(camera.minZoom, camera.zoom * factor));
   if(newZoom === camera.zoom) return;
 
@@ -1765,24 +1884,26 @@ window.addEventListener('mousemove', (e) => {
   const my = e.clientY - rect.top;
 
   if(!camera.isDragging) {
-    if(mx >= 0 && mx <= canvas.width && my >= 0 && my <= canvas.height){
+    if(mx >= 0 && mx <= canvasLogicalWidth && my >= 0 && my <= canvasLogicalHeight){
       hoveredProv = getProvinceAtScreenPos(mx, my);
       if(hoveredProv && tooltip){
         const master = getEmpireMaster(hoveredProv);
         const isUnderOther = (master && master.id !== hoveredProv.id && (!hoveredProv.ownerId || hoveredProv.ownerId !== hoveredProv.id));
+        const provinceDisplayName = getProvinceDisplayName(hoveredProv);
         let ownerTag = '';
         if(isUnderOther){
           const masterDisplayName = master.carriedName || master.name;
           if(masterDisplayName === hoveredProv.name){ ownerTag = ' <span style="color:#10b981;font-size:10px;">[Độc lập]</span>'; } else { ownerTag = ' <span style="color:#f59e0b;font-size:10px;">[Thuộc: ' + masterDisplayName + ']</span>'; }
-        } else if(hoveredProv.isRelocatedCapital && (hoveredProv.carriedPlate && hoveredProv.carriedPlate !== hoveredProv.plate || hoveredProv.originCapitalName)){
-          ownerTag = ' <span style="color:#ec4899;font-size:10px;font-weight:bold;">[Trụ sở dời từ ' + (hoveredProv.originCapitalName || ('tỉnh ' + hoveredProv.carriedPlate)) + ']</span>';
+        } else if(hoveredProv.isRelocatedCapital){
+          // The capital identity is already part of the province display name.
+          ownerTag = '';
         } else {
           ownerTag = ' <span style="color:#10b981;font-size:10px;">[Độc lập]</span>';
         }
         const zoneTag = (hoveredProv.militaryZone && hoveredProv.militaryZone !== 'btl_thu_do')
               ? ('<span class="qk-badge">QK' + hoveredProv.militaryZone.replace('qk', '') + '</span>')
               : '<span class="qk-badge qk-badge-hanoi">THỦ ĐÔ</span>';
-        tooltip.innerHTML = '<strong>' + (hoveredProv.displayName || hoveredProv.name) + '</strong> ' + ownerTag + ' ' + zoneTag + '<br><span style="color:#38bdf8;">Quân lực: ' + Math.round(Number.isFinite(hoveredProv.hp) ? hoveredProv.hp : 0) + ' HP</span>';
+        tooltip.innerHTML = '<strong>' + provinceDisplayName + '</strong> ' + ownerTag + ' ' + zoneTag + '<br><span style="color:#38bdf8;">Quân lực: ' + Math.round(Number.isFinite(hoveredProv.hp) ? hoveredProv.hp : 0) + ' HP</span>';
         
         // Tự động tính toán vị trí tooltip để luôn nằm gọn trong khung bản đồ:
         // Nếu gần cạnh phải thì lật tooltip sang bên trái con trỏ chuột
@@ -1791,7 +1912,7 @@ window.addEventListener('mousemove', (e) => {
         let left = mx + 14;
         let top = my - 28;
 
-        if (left + tw > canvas.width - 12) {
+        if (left + tw > canvasLogicalWidth - 12) {
           left = mx - tw - 14;
         }
         if (left < 10) left = 10;
@@ -1799,8 +1920,8 @@ window.addEventListener('mousemove', (e) => {
         // Nếu gần cạnh trên thì đẩy tooltip xuống dưới con trỏ chuột
         if (top < 10) {
           top = my + 20;
-        } else if (top + th > canvas.height - 10) {
-          top = canvas.height - th - 10;
+        } else if (top + th > canvasLogicalHeight - 10) {
+          top = canvasLogicalHeight - th - 10;
         }
 
         tooltip.style.left = left + 'px';
@@ -1871,13 +1992,13 @@ document.getElementById('btn-audio-toggle')?.addEventListener('click', () => {
 });
 
 document.getElementById('btn-zoom-in')?.addEventListener('click', () => {
-  zoomAt(1.45, canvas.width / 2, canvas.height / 2);
+  zoomAt(1.45, canvasLogicalWidth / 2, canvasLogicalHeight / 2);
 });
 document.getElementById('btn-zoom-out')?.addEventListener('click', () => {
-  zoomAt(1 / 1.45, canvas.width / 2, canvas.height / 2);
+  zoomAt(1 / 1.45, canvasLogicalWidth / 2, canvasLogicalHeight / 2);
 });
 document.getElementById('btn-zoom-reset')?.addEventListener('click', () => {
-  camera.zoom = 1;
+  camera.zoom = DEFAULT_MAP_ZOOM;
   camera.x = 0;
   camera.y = 0;
   autoCam.active = false; autoCam.returning = false;
@@ -1894,6 +2015,28 @@ let floatingDamages = [];
 let totalCoins = 0;
 let mvp = {name:'',coins:0};
 let rearSupport = {};
+// Live viewers are bound to the province they last selected in this match.
+let userProvinceMap = new Map();
+let pendingGiftEvents = new Map();
+let processedGiftEvents = new Set();
+let localGiftSequence = 0;
+const PROVINCE_PLATE_ALIASES = Object.freeze({
+  ha_noi: new Set(['29', '30', '31', '32', '33'])
+});
+
+function provinceMatchesPlate(province, plate){
+  if(!province) return false;
+  const value = String(plate || '').trim();
+  return String(province.plate || '').trim() === value || Boolean(PROVINCE_PLATE_ALIASES[province.id]?.has(value));
+}
+
+function provinceByPlate(plate){
+  return provinces.find(province => provinceMatchesPlate(province, plate)) || null;
+}
+
+// Faction ids recorded here must not receive actions through stale viewer bindings.
+let eliminatedEmpires = new Set();
+let eliminatedViewerKeys = new Set();
 
 /* WebSocket – nhận sự kiện từ server */
 const battleSessionId = location.hash.startsWith('#/pentest/') ? 'pentest' : 'main-battle';
@@ -2063,6 +2206,8 @@ function spawnMarchingTroop(srcProv, tgtProv, user){
   units.push({
     isMarching: true,
     empireId: empireId,
+    originProvinceId: srcProv.id,
+    attackTargetProvId: tgtProv.id,
     provinceId: srcProv.id,
     targetProvId: tgtProv.id,
     user: user || srcProv.name,
@@ -2107,6 +2252,41 @@ function recordRearSupport(data, province, hpAmount){
   if(typeof updateLeaderboard === 'function') updateLeaderboard();
 }
 
+function renderVictoryRearSupport(provinceId){
+  const box = document.querySelector('#victory-modal .victory-box');
+  if(!box || !provinceId) return;
+  let panel = box.querySelector('.victory-rear-support');
+  if(!panel){
+    panel = document.createElement('div');
+    panel.className = 'victory-rear-support';
+    const cultureBox = box.querySelector('.victory-culture-box');
+    if(cultureBox) cultureBox.insertAdjacentElement('afterend', panel);
+    else box.appendChild(panel);
+  }
+
+  const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[char]));
+  const supporters = Object.values(rearSupport)
+    .filter(item => item && item.provinceId === provinceId && Number(item.hp) > 0)
+    .sort((a, b) => (Number(b.hp) || 0) - (Number(a.hp) || 0));
+
+  if(!supporters.length){
+    panel.innerHTML = '<div class="victory-rear-support-title">🛡️ HẬU PHƯƠNG VỮNG CHẮC</div><div class="victory-rear-support-empty">Chưa ghi nhận đóng góp hậu phương.</div>';
+    return;
+  }
+  panel.innerHTML = '<div class="victory-rear-support-title">🛡️ HẬU PHƯƠNG VỮNG CHẮC:</div><div class="victory-rear-support-list">' + supporters.map(item => {
+    const viewer = escapeHtml(item.viewer || 'Khán giả');
+    const initial = escapeHtml(String(item.viewer || 'K').trim().slice(0, 1).toUpperCase() || 'K');
+    const avatarUrl = String(item.avatar || '').trim();
+    const hasSafeAvatar = /^(https?:\/\/|data:image\/|\/)/i.test(avatarUrl);
+    const avatar = hasSafeAvatar
+      ? '<img class="victory-rear-support-avatar" src="' + escapeHtml(avatarUrl) + '" alt="">'
+      : '<span class="victory-rear-support-avatar">' + initial + '</span>';
+    return '<div class="victory-rear-support-item"><span>' + avatar + '</span><strong>' + viewer + '</strong><b>+' + Math.round(Number(item.hp) || 0) + ' HP</b></div>';
+  }).join('') + '</div>';
+}
+
 function showMvpBanner(mvpWinner){
   if(!mvpWinner) return;
   let banner = document.getElementById('mvp-banner');
@@ -2120,18 +2300,193 @@ function showMvpBanner(mvpWinner){
   banner.textContent = '👑 MVP: ' + mvpWinner.name + ' (' + mvpWinner.coins + ' xu)';
 }
 
+function isGameActionWindowOpen(){
+  const started = typeof matchHasStarted !== 'undefined' && matchHasStarted === true;
+  const activePhase = typeof battlePhase !== 'undefined' && (battlePhase === 'preparation' || battlePhase === 'battle');
+  const endedByVictory = typeof isVictoryTriggered !== 'undefined' && isVictoryTriggered === true;
+  const endedByTimer = typeof matchTimeRemaining !== 'undefined' && matchTimeRemaining <= 0;
+  return started && activePhase && !endedByVictory && !endedByTimer;
+}
+
+function isGameControlComment(data, comment){
+  const payload = data || {};
+  const normalized = String(comment || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  const plateOrAttack = /(?:^|\s)\d{1,3}\s*-\s*\d{1,3}(?:\s+(MB|TC))?/i.test(comment || '');
+  const provinceMention = normalized && provinces.some(p => {
+    const name = String(p.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+    return normalized === name || normalized.includes(name) || provinceMatchesPlate(p, String(comment || '').trim().replace(/^\+/, ''));
+  });
+  return Boolean(payload.type === 'gift' || payload.provinceId || payload.sourceProvinceId || plateOrAttack || provinceMention);
+}
+
+function rejectInactiveGameAction(){
+  const ended = (typeof isVictoryTriggered !== 'undefined' && isVictoryTriggered === true) || (typeof matchTimeRemaining !== 'undefined' && matchTimeRemaining <= 0);
+  const message = ended
+    ? '⛔ Trận chiến đã kết thúc! Comment điều khiển và quà tặng không còn được tiếp nhận.'
+    : '⏳ Trận chiến chưa bắt đầu đếm ngược! Comment điều khiển chưa được tiếp nhận.';
+  addWarLog(message, 'log-info');
+  return { accepted: false, reason: ended ? 'match-ended' : 'match-not-started' };
+}
+
+function getActionUserKey(data){
+  const payload = data || {};
+  return String(payload.userId || payload.uniqueId || payload.user || 'anonymous').trim() || 'anonymous';
+}
+
+function normalizeGiftLabel(data){
+  const payload = data || {};
+  return String(payload.giftName || payload.comment || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+}
+
+function getGiftSupportAmount(data){
+  const payload = data || {};
+  const label = normalizeGiftLabel(payload);
+  const giftCount = Math.max(1, Number(payload.giftCount) || 1);
+  let unitAmount = 0;
+
+  if(/hoa\s*hong|rose/.test(label)) unitAmount = 100;
+  if(/tha\s*tim|heart/.test(label)) unitAmount = 150;
+
+  // Keep old local simulator/E2E payloads working, but never infer a real
+  // TikTok gift from its coin value when the gift name is unknown.
+  if(!unitAmount && payload.source !== 'tiktok-live' && !payload.giftName){
+    const value = Number(payload.giftValue) || 0;
+    if(value >= 200) unitAmount = 300;
+    else if(value >= 50) unitAmount = 150;
+    else unitAmount = 100;
+  }
+  return unitAmount * giftCount;
+}
+
+function getGiftEventId(data){
+  const payload = data || {};
+  return String(payload.giftEventId || payload.eventId || payload.msgId || ('local-gift-' + Date.now() + '-' + (++localGiftSequence))).trim();
+}
+
+function isIncompleteGiftStreak(data){
+  const payload = data || {};
+  return payload.type === 'gift' && Number(payload.giftType) === 1 && payload.repeatEnd !== true;
+}
+
+function applyGiftSupport(data, province, amount, options){
+  if(!province || amount <= 0 || eliminatedEmpires.has(getEmpireId(province))) return;
+  const payload = data || {};
+  const supportData = { ...payload, avatar: payload.avatar || payload.userAvatar || '' };
+  const beforeHp = Number.isFinite(province.hp) ? province.hp : 0;
+  province.hp = beforeHp + amount;
+  recordRearSupport(supportData, province, amount);
+  popupDamage(province.center[0], province.center[1], '+' + amount + ' HP', '#f59e0b', false);
+  const eventId = payload.giftEventId || 'gift-unknown';
+  const giftLabel = payload.giftName || 'quà không xác định';
+  const route = options?.pending ? ' route=pending' : '';
+  addWarLog('[GIFT_APPLIED] event=' + eventId + ' user=' + (payload.user || 'Khán giả') + ' gift=' + giftLabel + route + ' provinceId=' + province.id + ' province=' + province.name + ' amount=' + amount + ' hpBefore=' + beforeHp + ' hpAfter=' + province.hp + ' +' + amount + ' HP (' + beforeHp + ' -> ' + province.hp + ' HP).', 'log-reinforce');
+
+  // Preserve legacy local test behavior only for old payloads. Real TikTok
+  // gifts currently provide HP support only, without spawning combat units.
+  if(payload.source !== 'tiktok-live' && !payload.giftName && options?.legacySpawn){
+    if((Number(payload.giftValue) || 0) >= 2000){
+      province.ownerId = province.id;
+      province.ownerName = province.name;
+      createShockwave(province.center[0], province.center[1], province.color);
+      createShockwave(province.center[0], province.center[1], province.color);
+    }
+    spawnUnit(province, payload.user, amount >= 150 ? 'cavalry' : 'soldier');
+  }
+}
+
+function queuePendingGift(data, amount, giftEventId){
+  const userKey = getActionUserKey(data);
+  const queue = pendingGiftEvents.get(userKey) || [];
+  queue.push({ data: { ...data }, amount, giftEventId });
+  pendingGiftEvents.set(userKey, queue);
+  addWarLog('[GIFT_PENDING] event=' + giftEventId + ' user=' + (data.user || 'Khán giả') + ' gift=' + (data.giftName || 'quà không xác định') + ' amount=' + amount + ' HP; chưa chọn tỉnh.', 'log-info');
+  return { accepted: true, pending: true, reason: 'province-not-selected' };
+}
+
+function applyPendingGifts(userKey, province){
+  const queue = pendingGiftEvents.get(userKey) || [];
+  if(!queue.length || !province || eliminatedEmpires.has(getEmpireId(province))) {
+    if(province && eliminatedEmpires.has(getEmpireId(province))) pendingGiftEvents.delete(userKey);
+    return 0;
+  }
+  let applied = 0;
+  queue.forEach(item => {
+    applyGiftSupport(item.data, province, item.amount, { legacySpawn: false, pending: true });
+    applied += item.amount;
+    addWarLog('[GIFT_PENDING_RESOLVED] event=' + item.giftEventId + ' user=' + (item.data.user || 'Khán giả') + ' province=' + province.name + '.', 'log-info');
+  });
+  pendingGiftEvents.delete(userKey);
+  return applied;
+}
+
 function handleAction(data){
-  addChat(data.user, data.comment || '');
+  data = { ...(data || {}) };
   const comment = String(data.comment || '').trim();
-  const targetById = data.provinceId ? provinces.find(p => p.id === data.provinceId) : null;
+  if(isGameControlComment(data, comment) && !isGameActionWindowOpen()) return rejectInactiveGameAction();
+  if(isIncompleteGiftStreak(data)){
+    addWarLog('[GIFT_STREAK_PENDING] event=' + (data.giftEventId || data.eventId || data.msgId || 'unknown') + ' user=' + (data.user || 'Khán giả') + ' gift=' + (data.giftName || 'quà không xác định') + ' repeatEnd=false; chưa áp dụng.', 'log-info');
+    return { accepted: true, pending: true, reason: 'gift-streak-in-progress' };
+  }
+  const commentSource = data.source === 'auto' || data.origin === 'auto' ? 'auto' : 'viewer';
+  addChat(data.user, comment, commentSource);
+  const userKey = getActionUserKey(data);
+  const isGift = data.type === 'gift';
+  const giftAmount = isGift ? getGiftSupportAmount(data) : 0;
+  const giftEventId = isGift ? getGiftEventId(data) : null;
+  if(isGift) data.giftEventId = giftEventId;
+  if(isGift){
+    addWarLog('[GIFT_RECEIVED] event=' + giftEventId + ' user=' + (data.user || 'Khán giả') + ' gift=' + (data.giftName || 'quà không xác định') + ' amount=' + giftAmount + ' HP.', 'log-info');
+    if(processedGiftEvents.has(giftEventId)){
+      addWarLog('[GIFT_DUPLICATE] event=' + giftEventId + ' user=' + (data.user || 'Khán giả') + ' đã xử lý; bỏ qua cộng trùng.', 'log-info');
+      return { accepted: true, duplicate: true };
+    }
+    processedGiftEvents.add(giftEventId);
+    if(giftAmount <= 0){
+      addWarLog('[GIFT_REJECTED] event=' + giftEventId + ' gift=' + (data.giftName || 'không xác định') + '; không cộng HP.', 'log-info');
+      return { accepted: false, reason: 'unsupported-gift' };
+    }
+  }
+
+  const boundProvinceId = isGift && !data.provinceId ? userProvinceMap.get(userKey) : null;
+  if(isGift && !data.provinceId && eliminatedViewerKeys.has(userKey)){
+    addWarLog('[GIFT_REJECTED] ' + (data.user || 'Khán giả') + ' chưa chọn lại tỉnh sau khi phe cũ bị loại; quà không được áp dụng.', 'log-info');
+    return { accepted: false, reason: 'eliminated-viewer-binding' };
+  }
+  const targetById = data.provinceId
+    ? provinces.find(p => p.id === data.provinceId)
+    : (boundProvinceId ? provinces.find(p => p.id === boundProvinceId) : null);
   const match = comment.match(/(?:^|\s)(\d{1,3})\s*-\s*(\d{1,3})(?:\s+(MB|TC))?/i);
-  const srcProv = (data.sourceProvinceId && provinces.find(p => p.id === data.sourceProvinceId)) || (match && provinces.find(p => p.plate === match[1]));
+  const srcProv = (data.sourceProvinceId && provinces.find(p => p.id === data.sourceProvinceId)) || (match && provinceByPlate(match[1]));
   const fold = value => String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
-  let tgtProv = targetById || (match && provinces.find(p => p.plate === match[2]));
-  if(!tgtProv && !match && comment){ const needle=fold(comment.replace(/^\+/,'')); tgtProv=provinces.find(p => fold(p.name) === needle || fold(comment).includes(fold(p.name)) || p.plate === comment.replace(/^\+/,'')); }
-  if(!tgtProv){ addWarLog('⚠️ Không tìm thấy tỉnh hoặc biển số hợp lệ trong comment: ' + comment, 'log-info'); popupDamage(105.8,21.0,'SAI TÊN TỈNH / BIỂN SỐ','#ef4444',true); return; }
+  let tgtProv = targetById || (match && provinceByPlate(match[2]));
+  if(!tgtProv && !match && comment){ const needle=fold(comment.replace(/^\+/,'')); tgtProv=provinces.find(p => fold(p.name) === needle || fold(comment).includes(fold(p.name)) || provinceMatchesPlate(p, comment.replace(/^\+/,''))); }
+  if(!tgtProv){
+    if(isGift) return queuePendingGift(data, giftAmount, giftEventId);
+    addWarLog('⚠️ Không tìm thấy tỉnh hoặc biển số hợp lệ trong comment: ' + comment, 'log-info'); popupDamage(105.8,21.0,'SAI TÊN TỈNH / BIỂN SỐ','#ef4444',true); return;
+  }
+  if(isGift && eliminatedEmpires.has(getEmpireId(tgtProv))){
+    userProvinceMap.delete(userKey);
+    pendingGiftEvents.delete(userKey);
+    addWarLog('[GIFT_REJECTED] ' + (data.user || 'Khán giả') + ' đang ủng hộ một phe đã bị loại; quà không được áp dụng.', 'log-info');
+    return { accepted: false, reason: 'eliminated-empire' };
+  }
   const isPreparation = window.isPreparationPhase === true || battlePhase === 'preparation';
   const giftValue = Number(data.giftValue) || 0;
+
+  if(!isGift && !match && !data.sourceProvinceId){
+    eliminatedViewerKeys.delete(userKey);
+    const previousProvinceId = userProvinceMap.get(userKey) || null;
+    userProvinceMap.set(userKey, tgtProv.id);
+    if(previousProvinceId !== tgtProv.id){
+      const previousProvince = previousProvinceId && provinces.find(p => p.id === previousProvinceId);
+      addWarLog('[USER_PROVINCE_CHANGED] ' + (data.user || 'Khán giả') + ' chuyển ủng hộ từ ' + (previousProvince?.name || 'chưa chọn') + ' sang ' + tgtProv.name + '.', 'log-info');
+    }
+    applyPendingGifts(userKey, tgtProv);
+  }
 
   if((match || (data.sourceProvinceId && data.type !== 'gift')) && srcProv && tgtProv && srcProv.id !== tgtProv.id){
     if(isPreparation){ addWarLog('⏳ Đang trong 1 phút 30 giây chuẩn bị! Chưa được xuất quân tấn công!','log-info'); popupDamage(tgtProv.center[0],tgtProv.center[1],'ĐANG TRONG GIAI ĐOẠN CHUẨN BỊ','#f59e0b',true); return; }
@@ -2158,7 +2513,7 @@ function handleAction(data){
           const targetEmpireId = getEmpireId(tgtProv);
           navalTarget = provinces.find(p => getEmpireId(p) === targetEmpireId && coastalProvinces.has(p.id)) || navalTarget;
         }
-        const coastalBase = empireProvs.find(p => p.id === 'tp_hcm') || empireProvs.find(p => coastalProvinces.has(p.id)) || srcProv;
+        const coastalBase = getNavyStrikeBase(empireProvs);
         const navyIdentity = getMajorBaseForceIdentity(coastalBase, 'navy', 'HẢI QUÂN');
         spawnNavalMission(coastalBase, navalTarget, navyIdentity.commanderName, navyIdentity.forceLabel, 350, true);
         lastNavyStrike = strikeNow;
@@ -2189,20 +2544,20 @@ function handleAction(data){
   }
 
   const p = targetById || tgtProv;
-  if(isPreparation){ const prepAmount = data.type === 'gift' ? (giftValue >= 200 ? 300 : giftValue >= 50 ? 150 : 100) : 50; recordRearSupport(data, p, prepAmount); p.hp = (Number.isFinite(p.hp) ? p.hp : 0) + prepAmount; addWarLog((data.user || 'Khán giả') + ' buff ' + p.name + ' +' + prepAmount + ' HP gốc trong giai đoạn chuẩn bị.', 'log-reinforce'); popupDamage(p.center[0],p.center[1],'+' + prepAmount + ' HP GỐC','#f59e0b',false); if((p.isCapital || p.isMajor || p.hp >= 1200) && Date.now() - lastPreparationSupportVoiceAt >= 5000){ lastPreparationSupportVoiceAt=Date.now(); const supportPhrases = [
+  if(isPreparation){ const prepAmount = isGift ? giftAmount : 50; if(isGift){ applyGiftSupport(data, p, prepAmount, { legacySpawn: false }); } else { const beforeHp = Number.isFinite(p.hp) ? p.hp : 0; p.hp=beforeHp+prepAmount; recordRearSupport(data, p, prepAmount); addWarLog('[COMMENT_HP] event=' + (data.id || 'comment-' + Date.now()) + ' user=' + (data.user || 'Khán giả') + ' comment="' + comment + '" provinceId=' + p.id + ' province=' + p.name + ' amount=' + prepAmount + ' hpBefore=' + beforeHp + ' hpAfter=' + p.hp + ' +' + prepAmount + ' HP (' + beforeHp + ' -> ' + p.hp + ' HP).', 'log-reinforce'); popupDamage(p.center[0],p.center[1],'+' + prepAmount + ' HP','#f59e0b',false); } if((p.isCapital || p.isMajor || p.hp >= 1200) && Date.now() - lastPreparationSupportVoiceAt >= 5000){ lastPreparationSupportVoiceAt=Date.now(); const supportPhrases = [
         p.name + ' nhận tiếp viện!',
         p.name + ' được tăng cường lực lượng!',
         p.name + ' củng cố phòng tuyến!',
         p.name + ' có hậu phương vững chắc!'
       ];
       speakText(supportPhrases[Math.floor(Math.random() * supportPhrases.length)], false); } updateStats(); return; }
-  if(data.type === 'gift'){
+  if(isGift){
     totalCoins += giftValue;
     if(giftValue > mvp.coins){ mvp = {name:data.user, coins:giftValue}; showMvpBanner(mvp); }
-    if(giftValue >= 2000){ p.ownerId=p.id; p.ownerName=p.name; const cavalryHeal=300; recordRearSupport(data, p, cavalryHeal); p.hp=(Number.isFinite(p.hp) ? p.hp : 0)+cavalryHeal; createShockwave(p.center[0],p.center[1],p.color); createShockwave(p.center[0],p.center[1],p.color); spawnUnit(p,data.user,'cavalry'); popupDamage(p.center[0],p.center[1],'+' + cavalryHeal + ' HP','#f59e0b',false); }
-    else { const heal = giftValue >= 200 ? 300 : giftValue >= 50 ? 150 : 100; recordRearSupport(data, p, heal); p.hp=(Number.isFinite(p.hp) ? p.hp : 0)+heal; spawnUnit(p,data.user,giftValue>=50?'cavalry':'soldier'); popupDamage(p.center[0],p.center[1],'+' + heal + ' HP','#f59e0b',false); }
+    applyGiftSupport(data, p, giftAmount, { legacySpawn: true });
   } else {
-    p.hp=(Number.isFinite(p.hp) ? p.hp : 0)+50; recordRearSupport(data, p, 50); popupDamage(p.center[0],p.center[1],'+50 HP','#22c55e',false);
+    const beforeHp = Number.isFinite(p.hp) ? p.hp : 0;
+    p.hp=beforeHp+50; recordRearSupport(data, p, 50); addWarLog('[COMMENT_HP] event=' + (data.id || 'comment-' + Date.now()) + ' user=' + (data.user || 'Khán giả') + ' comment="' + comment + '" provinceId=' + p.id + ' province=' + p.name + ' amount=50 hpBefore=' + beforeHp + ' hpAfter=' + p.hp + ' +50 HP (' + beforeHp + ' -> ' + p.hp + ' HP).', 'log-reinforce'); popupDamage(p.center[0],p.center[1],'+50 HP','#22c55e',false);
 }
 
 }
@@ -2245,11 +2600,12 @@ function createShockwave(x,y,color){
 }
 
 /* --------------------------------------------------------------- */
-function addChat(user,msg){
-  const c = document.getElementById('chat-stream');
+function addChat(user,msg,source = 'viewer'){
+  const feedId = source === 'auto' ? 'auto-comment-stream' : 'viewer-comment-stream';
+  const c = document.getElementById(feedId) || document.getElementById('chat-stream');
   if(!c) return;
   const d = document.createElement('div');
-  d.className = 'msg';
+  d.className = 'msg intel-comment-item';
   const name = document.createElement('span');
   name.className = 'chat-name';
   name.textContent = String(user || 'Khách Ẩn Danh') + ':';
@@ -2261,9 +2617,10 @@ function addChat(user,msg){
 
   // Comment mới xuất hiện ở dưới và đẩy các comment cũ lên.
   requestAnimationFrame(() => {
-    while(c.children.length > 6){
+    while(c.children.length > 18){
       c.removeChild(c.firstElementChild);
     }
+    c.scrollTop = c.scrollHeight;
   });
 }
 /* --------------------------------------------------------------- */
@@ -2469,7 +2826,7 @@ function update(deltaSeconds = 1 / 60){
 
       if(dist < Math.max(0.12, u.speed * 1.5)){
         const tgt = provinces.find(p => p.id === u.targetProvId);
-        const src = provinces.find(p => p.id === u.originProvinceId || p.id === u.provinceId) || provinces.find(p => getEmpireId(p) === u.empireId);
+        const src = provinces.find(p => p.id === u.originProvinceId) || provinces.find(p => p.id === u.provinceId) || provinces.find(p => getEmpireId(p) === u.empireId);
         if(tgt && src){
           const currentHp = Number.isFinite(tgt.hp) ? tgt.hp : 0;
           const rawDmg = (u.attackDmg !== undefined ? u.attackDmg : u.hp);
@@ -2659,18 +3016,18 @@ function drawBadgeBox(ctx, x, y, width, height, radius) {
 /*                      RENDER VẼ BẢN ĐỒ 2D CHÍNH                     */
 /* ------------------------------------------------------------------ */
 function draw(){
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.clearRect(0, 0, canvasLogicalWidth, canvasLogicalHeight);
 
   // 1. NỀN HẢI HẢI ĐỒ 2D ĐẲNG CẤP & ĐƯỜNG KINH VĨ TUYẾN
   ctx.save();
   ctx.strokeStyle = 'rgba(56, 189, 248, 0.04)';
   ctx.lineWidth = 1;
   const gridStep = 40;
-  for(let gx = 0; gx < canvas.width; gx += gridStep){
-    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, canvas.height); ctx.stroke();
+  for(let gx = 0; gx < canvasLogicalWidth; gx += gridStep){
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, canvasLogicalHeight); ctx.stroke();
   }
-  for(let gy = 0; gy < canvas.height; gy += gridStep){
-    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(canvas.width, gy); ctx.stroke();
+  for(let gy = 0; gy < canvasLogicalHeight; gy += gridStep){
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(canvasLogicalWidth, gy); ctx.stroke();
   }
   ctx.restore();
 
@@ -2709,7 +3066,7 @@ function draw(){
         }
       }
 
-      if(sMaxX < -150 || sMinX > canvas.width + 150 || sMaxY < -150 || sMinY > canvas.height + 150){
+      if(sMaxX < -150 || sMinX > canvasLogicalWidth + 150 || sMaxY < -150 || sMinY > canvasLogicalHeight + 150){
         continue;
       }
 
@@ -2899,7 +3256,9 @@ function draw(){
       const nationalMajorColor = '#ef4444';
       const hanoiMajorColor = '#facc15';
       const recentConquestColor = (p._conqueredColor && p._conqueredAt && (Date.now() - p._conqueredAt < 8000)) ? p._conqueredColor : null;
-      const rawBaseColor = recentConquestColor || (zoneConf ? zoneConf.color : (isHanoiControlled ? hanoiMajorColor : (isHcmControlled ? nationalMajorColor : ((empireMaster && empireMaster.color) ? empireMaster.color : (p.color || '#334155')))));
+      // Màu Quân khu chỉ áp dụng trong chính lãnh thổ Quân khu đã hoàn thành.
+      // Lãnh thổ HCM bên ngoài QK7 phải hiển thị đỏ ngay, không chờ hiệu ứng 8 giây.
+      const rawBaseColor = zoneConf ? zoneConf.color : (isHanoiControlled ? hanoiMajorColor : (isHcmControlled ? nationalMajorColor : (recentConquestColor || ((empireMaster && empireMaster.color) ? empireMaster.color : (p.color || '#334155')))));
       const baseColor = (typeof rawBaseColor === 'string' && rawBaseColor.trim()) ? rawBaseColor : (p.color || '#334155');
       const isSafe = p.isEnclaveSafe || false;
 
@@ -3119,7 +3478,7 @@ function draw(){
       if(!repProv || !repProv.center) return;
 
       const pos = geoToScreen(repProv.center[0], repProv.center[1]);
-      if(pos.x < -30 || pos.x > canvas.width + 30 || pos.y < -30 || pos.y > canvas.height + 30) return;
+      if(pos.x < -30 || pos.x > canvasLogicalWidth + 30 || pos.y < -30 || pos.y > canvasLogicalHeight + 30) return;
 
       renderedBadgeLocations.push({ id: repProv.id, zone: zoneKey });
 
@@ -3201,7 +3560,7 @@ function draw(){
       continue;
     }
 
-    if(pos.x < -30 || pos.x > canvas.width + 30 || pos.y < -30 || pos.y > canvas.height + 30) continue;
+    if(pos.x < -30 || pos.x > canvasLogicalWidth + 30 || pos.y < -30 || pos.y > canvasLogicalHeight + 30) continue;
 
     const isHanoi = p.plate === "30";
     const isHCM = p.plate === "51";
@@ -3636,7 +3995,7 @@ function draw(){
 
     ctx.lineWidth = 8;
 
-    ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+    ctx.strokeRect(4, 4, canvasLogicalWidth - 8, canvasLogicalHeight - 8);
 
     ctx.restore();
 
@@ -3665,7 +4024,7 @@ function draw(){
     if (progress > 0.35) {
       const rayAlpha = Math.min(0.85, (progress - 0.35) / 0.45);
       const rayCount = 32;
-      const maxRayLen = Math.max(canvas.width, canvas.height) * 1.35;
+      const maxRayLen = Math.max(canvasLogicalWidth, canvasLogicalHeight) * 1.35;
       const rotAngle = elapsed * 0.00035;
 
       ctx.save();
@@ -3695,7 +4054,7 @@ function draw(){
     ctx.save();
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 0, canvas.width, curtainY + 5);
+    ctx.rect(0, 0, canvasLogicalWidth, curtainY + 5);
     ctx.clip();
 
     ctx.fillStyle = '#6b0000';
@@ -3713,7 +4072,7 @@ function draw(){
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 0, canvas.width, curtainY);
+    ctx.rect(0, 0, canvasLogicalWidth, curtainY);
     ctx.clip();
 
     // 1. Nền đỏ thắm đồng nhất toàn cõi non sông
@@ -3723,7 +4082,7 @@ function draw(){
     flagGrad.addColorStop(0.65, "#da251d");
     flagGrad.addColorStop(1, "#c70000");
     ctx.fillStyle = flagGrad;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, canvasLogicalWidth, canvasLogicalHeight);
 
     // 2. NGÔI SAO VÀNG TRUNG TÂM NẰM TRỌN TRONG LÃNH THỔ MIỀN TRUNG THEO MẪU POSTER (KHÔNG CÓ ÁNH HÀO QUANG VÀNG XUNG QUANH)
     const starProgress = Math.max(0, Math.min(1.0, (curtainY - (starCenterY - 70)) / 140));
@@ -3731,7 +4090,7 @@ function draw(){
       ctx.save();
       const starScale = Math.min(1.0, starProgress * 1.08);
       // Bán kính đủ rộng để các cánh của ngôi sao phủ trọn bề ngang dải Miền Trung
-      const outerR = Math.min(88, Math.min(canvas.width, canvas.height) * 0.16) * starScale;
+      const outerR = Math.min(88, Math.min(canvasLogicalWidth, canvasLogicalHeight) * 0.16) * starScale;
       const innerR = outerR * 0.382;
 
       // Vẽ hình ngôi sao vàng năm cánh thuần túy (Tuyệt đối không vẽ hào quang / blur xung quanh)
@@ -3782,7 +4141,7 @@ function draw(){
       waveGlow.addColorStop(0, "rgba(254, 240, 138, 0)");
       waveGlow.addColorStop(1, "rgba(254, 240, 138, 0.85)");
       ctx.fillStyle = waveGlow;
-      ctx.fillRect(0, Math.max(0, curtainY - 26), canvas.width, 26);
+      ctx.fillRect(0, Math.max(0, curtainY - 26), canvasLogicalWidth, 26);
 
       ctx.strokeStyle = "#fffbeb";
       ctx.lineWidth = 3.5;
@@ -3790,7 +4149,7 @@ function draw(){
       ctx.shadowBlur = 18;
       ctx.beginPath();
       ctx.moveTo(0, curtainY);
-      ctx.lineTo(canvas.width, curtainY);
+      ctx.lineTo(canvasLogicalWidth, curtainY);
       ctx.stroke();
     }
 
@@ -3804,17 +4163,17 @@ function draw(){
       ctx.globalAlpha = textAlpha;
 
       // Tọa độ canh giữa hoàn hảo theo trục ngang của khung nhìn canvas
-      const bannerX = canvas.width / 2;
+      const bannerX = canvasLogicalWidth / 2;
       // Chiều cao y: đặt ngay dưới ngôi sao vàng, có giới hạn an toàn để không bị chìm xuống đáy màn hình
       let bannerY = starCenterY + 80;
-      if (bannerY > canvas.height - 110) {
-        bannerY = canvas.height - 110;
+      if (bannerY > canvasLogicalHeight - 110) {
+        bannerY = canvasLogicalHeight - 110;
       }
       if (bannerY < starCenterY + 45) {
         bannerY = starCenterY + 45;
       }
 
-      const bannerW = Math.min(canvas.width * 0.92, 480);
+      const bannerW = Math.min(canvasLogicalWidth * 0.92, 480);
       const bannerH = 74;
 
       // Khung nền ribbon sang trọng làm nổi bật thông báo chúc mừng
@@ -3842,7 +4201,7 @@ function draw(){
       ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
       ctx.shadowBlur = 8;
       ctx.font = "bold 13.5px sans-serif";
-      ctx.fillText("★ VIỆT NAM THỐNG NHẤT NON SÔNG LIỀN MỘT DẢI ★", bannerX, bannerY + 12);
+      ctx.fillText("★ NON SÔNG THU VỀ MỘT MỐI ★", bannerX, bannerY + 12);
 
       // Chữ dòng 2: Tên tỉnh thành vô địch với màu vàng rực rỡ
       ctx.font = "bold 23px sans-serif";
@@ -3886,7 +4245,7 @@ function draw(){
       ctx.globalAlpha = 0.2 + vPulse * 0.2;
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 6;
-      ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+      ctx.strokeRect(4, 4, canvasLogicalWidth - 8, canvasLogicalHeight - 8);
       ctx.restore();
     }
 
@@ -4029,11 +4388,12 @@ function updateProvinceDropdownLabels(){
     opt.value = p.id;
     const isUnder = (p.ownerId && p.ownerId !== p.id);
     const plateShow = p.carriedPlate || p.plate;
-    let label = p.name + ' (' + plateShow + ')';
+    const relocatedDisplayName = getProvinceDisplayName(p);
+    let label = relocatedDisplayName !== p.name ? relocatedDisplayName : (p.name + ' (' + plateShow + ')');
     if(isUnder){
       label += ' [Dưới trướng ' + (p.ownerName || p.name) + ']';
-    } else if(p.isRelocatedCapital && (p.carriedPlate && p.carriedPlate !== p.plate || p.originCapitalName)){
-      label += ' [Trụ sở dời từ ' + (p.originCapitalName || ('tỉnh ' + p.carriedPlate)) + ']';
+    } else {
+      // Relocated capitals already include their identity in the main label.
     }
     if(p.militaryZone && p.militaryZone !== 'btl_thu_do'){
       const num = p.militaryZone.replace('qk', '');
@@ -4372,7 +4732,6 @@ function updateLeaderboard(){
 
         return '<div class="map-rear5-row" title="' + viewer + ' · ' + provinceName + ' · +' + Math.round(Number(item.hp) || 0) + ' HP">' +
           '<span>' + avatar + '</span>' +
-          '<span class="map-rear5-main"><span class="map-rear5-viewer">' + viewer + '</span><span class="map-rear5-detail">' + provinceName + ' [' + plate + ']</span></span>' +
           '<span class="map-rear5-hp">+' + Math.round(Number(item.hp) || 0) + ' HP</span>' +
         '</div>';
       }).join('');
@@ -4677,10 +5036,27 @@ function startMatchTimer(){
 
 
 
-function stopPreparationTimer(){ if(prepCueTimer){ clearInterval(prepCueTimer); prepCueTimer=null; } if(prepAutoSupportTimer){ clearInterval(prepAutoSupportTimer); prepAutoSupportTimer=null; } }
+function schedulePreparationEngagementVoices(){
+  const phrases = [
+    'Hãy comment tên tỉnh để củng cố 50 lực lượng.',
+    'Comment biển số quê bạn để ủng hộ tỉnh.',
+    'Ủng hộ tỉnh bạn bằng cách comment biển số hoặc tên tỉnh.'
+  ];
+  const delays = [20000, 45000, 70000];
+  window.preparationEngagementTimers = delays.map((delay, index) => setTimeout(() => {
+    if(window.isPreparationPhase === true && battlePhase === 'preparation' && !isVictoryTriggered){
+      speakText(phrases[index], false);
+    }
+  }, delay));
+}
+function stopPreparationEngagementVoices(){
+  (window.preparationEngagementTimers || []).forEach(timer => clearTimeout(timer));
+  window.preparationEngagementTimers = [];
+}
+function stopPreparationTimer(){ if(prepCueTimer){ clearInterval(prepCueTimer); prepCueTimer=null; } if(prepAutoSupportTimer){ clearInterval(prepAutoSupportTimer); prepAutoSupportTimer=null; } stopPreparationEngagementVoices(); }
 function updateMatchTimerState(){ const badge=document.getElementById('match-timer-badge'); if(!badge) return; badge.classList.remove('state-idle','state-preparation','state-battle'); const state=!matchHasStarted?'state-idle':(battlePhase==='battle'?'state-battle':'state-preparation'); badge.classList.add(state); }
 function updatePhaseDisplay(name,className){ const b=document.getElementById('current-phase-badge'); if(b){b.textContent=name;b.className='phase-badge '+className;} const t=document.getElementById('phase-countdown'); if(t){const total=(battlePhase==='preparation'||name.indexOf('CHUẨN BỊ')>=0)?Math.max(0,Number(prepSecondsRemaining)||0):Math.max(0,Number(matchTimeRemaining)||0);const minutes=Math.floor(total/60);const seconds=total%60;t.textContent=String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0');} updateMatchTimerState(); }
-function startBattlePreparation(){ stopPreparationTimer(); matchHasStarted=true; battlePhase='preparation'; window.isPreparationPhase=true; prepSecondsRemaining=90; updateMatchTimerDisplay(); addWarLog('🛡️ [AUTO-WAR] Giai đoạn chuẩn bị 1 phút 30 giây bắt đầu.','log-reinforce'); speakText('Giai đoạn chuẩn bị 90 giây bắt đầu. Các tỉnh thành củng cố lực lượng.',true); updatePhaseDisplay('🛡️ GIAI ĐOẠN: CHUẨN BỊ (1P30S)','phase-reinforce'); prepCueTimer=setInterval(()=>{ if(isVictoryTriggered){stopPreparationTimer();return;} prepSecondsRemaining--; matchTimeRemaining=Math.max(0,matchTimeRemaining-1); updateMatchTimerDisplay(); updatePhaseDisplay('🛡️ GIAI ĐOẠN: CHUẨN BỊ (1P30S)','phase-reinforce'); if(prepSecondsRemaining===10){addWarLog('⏳ Còn 10 giây chuyển sang giai đoạn giao tranh.','log-alert'); speakText('Còn 10 giây chuyển sang giai đoạn giao tranh.',true);} else if(prepSecondsRemaining>=1&&prepSecondsRemaining<=5){speakText(String(prepSecondsRemaining),true);} if(prepSecondsRemaining<=0){stopPreparationTimer();battlePhase='battle';window.isPreparationPhase=false;addWarLog('⚔️ Giai đoạn giao tranh bắt đầu.','log-alert');speakText('Hết 90 giây chuẩn bị! chuyển sang giai đoạn giao tranh!',true);updatePhaseDisplay('⚔️ GIAI ĐOẠN: TỔNG TẤN CÔNG','phase-attack');startMatchTimer();}},1000); }
+function startBattlePreparation(){ stopPreparationTimer(); matchHasStarted=true; battlePhase='preparation'; window.isPreparationPhase=true; prepSecondsRemaining=90; updateMatchTimerDisplay(); addWarLog('🛡️ [AUTO-WAR] Giai đoạn chuẩn bị 1 phút 30 giây bắt đầu.','log-reinforce'); speakText('Giai đoạn chuẩn bị 90 giây bắt đầu. Các tỉnh thành củng cố lực lượng.',true); schedulePreparationEngagementVoices(); updatePhaseDisplay('🛡️ GIAI ĐOẠN: CHUẨN BỊ (1P30S)','phase-reinforce'); prepCueTimer=setInterval(()=>{ if(isVictoryTriggered){stopPreparationTimer();return;} prepSecondsRemaining--; matchTimeRemaining=Math.max(0,matchTimeRemaining-1); updateMatchTimerDisplay(); updatePhaseDisplay('🛡️ GIAI ĐOẠN: CHUẨN BỊ (1P30S)','phase-reinforce'); if(prepSecondsRemaining===10){addWarLog('⏳ Còn 10 giây chuyển sang giai đoạn giao tranh.','log-alert'); speakText('Còn 10 giây chuyển sang giai đoạn giao tranh.',true);} else if(prepSecondsRemaining>=1&&prepSecondsRemaining<=5){speakText(String(prepSecondsRemaining),true);} if(prepSecondsRemaining<=0){stopPreparationTimer();battlePhase='battle';window.isPreparationPhase=false;addWarLog('⚔️ Giai đoạn giao tranh bắt đầu.','log-alert');speakText('Hết 90 giây chuẩn bị! chuyển sang giai đoạn giao tranh!',true);updatePhaseDisplay('⚔️ GIAI ĐOẠN: TỔNG TẤN CÔNG','phase-attack');startMatchTimer();}},1000); }
 
 function updateMatchTimerDisplay(){
 
@@ -4719,9 +5095,6 @@ function updateMatchTimerDisplay(){
 function onMatchTimeExpired(){
 
   addWarLog('⏱️ HẾT GIỜ 10 PHÚT! Trọng tài chiến trường tổng kết điểm số tối cao...', 'log-alert');
-
-  speakText('Chiến dịch đã hết giờ!', true);
-  speakText('Kết quả trận đấu sắp được công bố!', true);
 
 
 
@@ -4830,7 +5203,7 @@ function resetNewMatch(skipConfirm = false){
 
         delete provinces[i]._lastConqueredTime;
 
-        delete provinces[i].carriedPlate;
+        clearRelocatedCapitalMetadata(provinces[i]);
 
       }
 
@@ -4850,6 +5223,8 @@ function resetNewMatch(skipConfirm = false){
 
       delete p._lastConqueredTime;
 
+      clearRelocatedCapitalMetadata(p);
+
     });
 
   }
@@ -4865,17 +5240,40 @@ function resetNewMatch(skipConfirm = false){
   marchLines.length = 0;
 
   rearSupport = {};
+  userProvinceMap = new Map();
+  pendingGiftEvents = new Map();
+  processedGiftEvents = new Set();
+  eliminatedEmpires = new Set();
+  eliminatedViewerKeys = new Set();
+  localGiftSequence = 0;
 
+  // Xóa hoàn toàn trạng thái hậu chiến trước khi vẽ lại khung bản đồ.
+  isVictoryTriggered = false;
+  victoryProvince = null;
+  victoryAnimationStartTime = 0;
+  victoryFlagAnim.active = false;
+  victoryFlagAnim.startTime = 0;
+  victoryFlagAnim.progress = 0;
+  victoryFlagAnim.completed = false;
+  victoryFlagAnim.modalShown = false;
+  victoryFlagAnim.winner = null;
+  window._playingVictorySpeech = false;
+  window._victorySpeechFinished = false;
+  window._onVictorySpeechComplete = null;
+  if(typeof window.stopAllSpeech === 'function') window.stopAllSpeech();
+
+  clearConquerBanners();
+  const finishPopup = document.getElementById('match-finish-popup');
+  if(finishPopup) finishPopup.classList.remove('active');
+
+  const victoryModal = document.getElementById('victory-modal');
+  if(victoryModal) victoryModal.classList.remove('active', 'closing');
 
 
   // Đóng modal chiến thắng
 
   closeVictoryModal();
   if(window.MusicService) window.MusicService.stopMusic();
-
-  isVictoryTriggered = false;
-
-  victoryProvince = null;
 
   window._isSuddenDeathActive = false;
 
@@ -5021,7 +5419,7 @@ async function initProvinceVictoryTestPanel(){
     'bac_ninh','gia_lai','hai_phong','dak_lak','thai_binh','ba_ria_vung_tau','tp_hcm','long_an',
     'tien_giang','an_giang','ben_tre','vinh_long','can_tho','tra_vinh','hau_giang','soc_trang',
     'kien_giang','ca_mau'
-  ,'lam_dong','tay_ninh','quang_ngai','khanh_hoa']);
+  ,'lam_dong','tay_ninh','quang_ngai','khanh_hoa','thai_nguyen','lang_son','phu_yen','quang_nam','dong_nai','binh_dinh']);
   const orangeIds=new Set(['da_nang','dong_thap']);
   grid.innerHTML='';
   provinces.forEach(p=>{
@@ -5049,15 +5447,17 @@ function sendAction(mode){
 
   const user = document.getElementById('sim-user').value || 'Khán giả';
 
-  const region = document.getElementById('sim-region').value;
+  const regionSelect = document.getElementById('sim-region');
+  const region = regionSelect ? regionSelect.value : null;
 
-  const list = provinces.filter(p=>p.region===region);
+  const list = region ? provinces.filter(p=>p.region===region) : provinces;
 
   const prov = list[Math.floor(Math.random()*list.length)];
 
 
 
-  let payload = {user, provinceId:prov.id};
+  const userInput = document.getElementById('sim-user');
+  let payload = {user, provinceId:prov.id, avatar: userInput?.dataset.avatar || ''};
 
 
 
@@ -5071,31 +5471,13 @@ function sendAction(mode){
 
   }else if(mode==='gift_small'){
 
-    payload.type='gift'; payload.giftValue=1; payload.comment='🌹 Tặng Hoa Hồng!';
+    payload.provinceId=null;
+    payload.type='gift'; payload.giftName='Hoa hồng'; payload.giftValue=1; payload.comment='🌹 Tặng Hoa Hồng!';
 
   }else if(mode==='gift_big'){
 
-    const tgtId = document.getElementById('select-target-prov').value;
-
-    const srcId = document.getElementById('select-source-prov').value;
-
-    const tgt = provinces.find(p=>p.id===tgtId) || prov;
-
-    const src = provinces.find(p=>p.id===srcId) || prov;
-
-    
-
-    payload.provinceId = tgt.id;
-
-    payload.sourceProvinceId = src.id;
-
-    payload.type='gift';
-
-    payload.giftValue=100;
-
-    payload.comment='🚀 Đại Tướng oanh kích ' + tgt.name + '!';
-
-    addWarLog('🚀 [' + (src.ownerName || src.name) + '] tung đợt oanh tạc thẳng vào [' + tgt.name + ']!', 'log-alert');
+    payload.provinceId=null;
+    payload.type='gift'; payload.giftName='Thả tim'; payload.giftValue=1; payload.comment='💖 Thả tim!';
 
   }
 
@@ -5164,7 +5546,7 @@ function toggleAuto(){
       if(!candidates.length) return;
       const target = candidates[Math.floor(Math.random() * candidates.length)];
       const giftValue = Math.random() < 0.8 ? 1 : 50;
-      handleAction({user:randomAutoCommentUser(), comment:'Viện trợ chuẩn bị cho ' + target.name, provinceId:target.id, type:'gift', giftValue});
+      handleAction({user:randomAutoCommentUser(), comment:'Viện trợ chuẩn bị cho ' + target.name, provinceId:target.id, type:'gift', giftName:giftValue >= 50 ? 'Thả tim' : 'Hoa hồng', giftValue, source:'auto'});
       addWarLog('🛡️ [AUTO-WAR] Viện trợ ' + target.name + ' +' + (giftValue >= 50 ? 150 : 100) + ' HP.', 'log-reinforce');
     }, 8000);
 
@@ -5275,6 +5657,8 @@ function toggleAuto(){
           sourceProvinceId: pair.srcProv.id,
           type: isGift ? 'gift' : 'comment',
           giftValue: big ? 100 : (isGift ? 1 : 0),
+          giftName: isGift ? (big ? 'Thả tim' : 'Hoa hồng') : null,
+          source: 'auto',
           comment: isGift ? (big ? '🚀 Đại Tướng ' + empireMasterName + ' xuất kích!' : '🌹 Viện binh ' + empireMasterName) : ('⚔️ [' + empireMasterName + '] đột kích ' + pair.tgtProv.name)
         };
 

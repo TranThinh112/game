@@ -1,25 +1,102 @@
 
 function showMatchFinishPopup() {
   const el = document.getElementById("match-finish-popup");
-  if (el) {
-    updateFinishCulturePopup(window._activeVictoryCulture);
-    el.classList.add("active");
+  if (!el) return;
+
+  // Restore the action dialog; victory details belong to the separate victory modal.
+  const box = el.querySelector(".match-finish-box");
+  if (box) {
+    box.className = "match-finish-box";
+    box.innerHTML = `
+      <div class="match-finish-kicker">KẾT THÚC CHIẾN DỊCH</div>
+      <h2>🏆 Ván đấu đã hoàn tất</h2>
+      <p>Nhạc vinh danh đã kết thúc. Bạn muốn tiếp tục thế nào?</p>
+      <div class="match-finish-actions">
+        <button class="match-finish-new" onclick="startNewMatchFromFinish()">⚔️ BẮT ĐẦU VÁN MỚI</button>
+        <button class="match-finish-home" onclick="returnHomeFromFinish()">⌂ VỀ MÀN HÌNH CHÍNH</button>
+      </div>`;
   }
+  el.classList.add("active");
 }
 window.showMatchFinishPopup = showMatchFinishPopup;
 
 function updateFinishCulturePopup(data) {
   const box = document.querySelector("#match-finish-popup .match-finish-box");
   if (!box || !data) return;
+
+  box.classList.add("finish-victory-box");
+  box.querySelector(".match-finish-kicker")?.remove();
+  box.querySelector(".match-finish-box > h2")?.remove();
+
+  const escapeHtml = value => String(value ?? "").replace(/[&<>\"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  }[char]));
+  let crown = box.querySelector(".finish-victory-crown");
+  if (!crown) {
+    crown = document.createElement("div");
+    crown.className = "finish-victory-crown";
+    box.prepend(crown);
+  }
+  crown.textContent = "👑";
+
+  let subtitle = box.querySelector(".finish-victory-subtitle");
+  if (!subtitle) {
+    subtitle = document.createElement("div");
+    subtitle.className = "finish-victory-subtitle";
+    crown.insertAdjacentElement("afterend", subtitle);
+  }
+  subtitle.textContent = "★ ĐẠI THẮNG THỐNG NHẤT BẢN ĐỒ ★";
+
+  let name = box.querySelector(".finish-victory-name");
+  if (!name) {
+    name = document.createElement("div");
+    name.className = "finish-victory-name";
+    subtitle.insertAdjacentElement("afterend", name);
+  }
+  name.textContent = data.provinceName || "Tỉnh chiến thắng";
+
+  let badge = box.querySelector(".finish-victory-badge");
+  if (!badge) {
+    badge = document.createElement("div");
+    badge.className = "finish-victory-badge";
+    name.insertAdjacentElement("afterend", badge);
+  }
+  badge.textContent = "BIỂN SỐ " + (data.plate || "--");
+
+  let desc = box.querySelector(".finish-victory-desc");
+  if (!desc) {
+    desc = document.createElement("div");
+    desc.className = "finish-victory-desc";
+    badge.insertAdjacentElement("afterend", desc);
+  }
+  desc.innerHTML = "Chúc mừng <strong>" + escapeHtml(data.provinceName || "tỉnh chiến thắng") + "</strong> đã xuất sắc bình định và thống nhất toàn bộ <strong>63 tỉnh thành Việt Nam</strong>!";
+
   let panel = box.querySelector(".match-finish-culture");
   if (!panel) {
     panel = document.createElement("div");
     panel.className = "match-finish-culture";
-    const actions = box.querySelector(".match-finish-actions");
-    if (actions) box.insertBefore(panel, actions);
-    else box.appendChild(panel);
+    desc.insertAdjacentElement("afterend", panel);
   }
-  panel.innerHTML = `<div class="match-finish-culture-title"><span>${data.icon || "🇻🇳"}</span><strong>${data.provinceName || "Tỉnh chiến thắng"}</strong></div><div class="match-finish-culture-item"><span>🏛️ Địa danh / đặc điểm</span><strong>${data.landmark || "Đang cập nhật"}</strong></div><div class="match-finish-culture-item"><span>🍲 Đặc sản & văn hóa</span><strong>${data.specialty || "Đang cập nhật"}</strong></div>`;
+  panel.className = "match-finish-culture victory-culture-box";
+  panel.innerHTML = `<div class="culture-item"><div class="culture-item-icon">🏛️</div><div class="culture-item-content"><div class="culture-item-label">🏛️ ĐỊA DANH TIÊU BIỂU</div><div class="culture-item-value">${escapeHtml(data.landmark || "Đang cập nhật")}</div></div></div><div class="culture-item"><div class="culture-item-icon">🍲</div><div class="culture-item-content"><div class="culture-item-label">🍲 ĐẶC SẢN & VĂN HÓA</div><div class="culture-item-value">${escapeHtml(data.specialty || "Đang cập nhật")}</div></div></div>`;
+
+  let supportPanel = box.querySelector(".match-finish-rear-support");
+  if (!supportPanel) {
+    supportPanel = document.createElement("div");
+    supportPanel.className = "match-finish-rear-support";
+    panel.insertAdjacentElement("afterend", supportPanel);
+  }
+  supportPanel.className = "match-finish-rear-support victory-rear-support";
+  const supporters = Array.isArray(window._activeVictoryRearSupport) ? window._activeVictoryRearSupport : [];
+  supportPanel.innerHTML = `<div class="match-finish-rear-support-title">🛡️ HẬU PHƯƠNG VỮNG CHẮC:</div>${supporters.length ? `<div class="match-finish-rear-support-list">${supporters.map(item => {
+    const viewer = escapeHtml(item.viewer || "Khán giả");
+    const avatarUrl = String(item.avatar || "").trim();
+    const initial = escapeHtml(viewer.trim().slice(0, 1).toUpperCase() || "K");
+    const avatar = /^(https?:\/\/|data:image\/|\/)/i.test(avatarUrl)
+      ? `<img class="match-finish-rear-support-avatar" src="${escapeHtml(avatarUrl)}" alt="">`
+      : `<span class="match-finish-rear-support-avatar">${initial}</span>`;
+    return `<div class="match-finish-rear-support-item"><span>${avatar}</span><strong>${viewer}</strong><b>+${Number(item.hp) || 0} HP</b></div>`;
+  }).join("")}</div>` : `<div class="match-finish-rear-support-empty">Chưa ghi nhận đóng góp hậu phương.</div>`}`;
 }
 window.updateFinishCulturePopup = updateFinishCulturePopup;
 function hideMatchFinishPopup() {

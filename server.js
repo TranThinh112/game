@@ -149,6 +149,87 @@ matchLogsMap.set(currentMatchId, {
 
 let liveMatchLogs = [];
 
+// A reconnecting client can replay the same TikTok gift/non-comment event many times.
+// Main-battle comments are broadcast immediately so Enter behaves like a live command.
+const ACTION_DEDUPLICATION_WINDOW_MS = 3_000;
+const recentActionFingerprints = new Map();
+const LOG_DEDUPLICATION_WINDOW_MS = 2_000;
+const recentLogFingerprints = new Map();
+let serverGiftSequence = 0;
+
+function createServerGiftEventId() {
+  serverGiftSequence += 1;
+  return 'server-gift-' + Date.now() + '-' + serverGiftSequence;
+}
+
+function isIncompleteGiftStreak(action) {
+  return Boolean(
+    action &&
+    action.type === 'gift' &&
+    Number(action.giftType) === 1 &&
+    action.repeatEnd !== true
+  );
+}
+
+function broadcastAction(action) {
+  broadcast({
+    event: 'action',
+    data: {
+      id: Date.now() + Math.random().toString(36).substr(2, 5),
+      ...action,
+      timestamp: Date.now()
+    }
+  });
+}
+
+function isDuplicateMainBattleAction(action) {
+  if (action.sessionId === 'pentest') return false;
+
+  // TikTok supplies a stable event id for a gift. Prefer it so two real
+  // gifts with the same name/value are not collapsed into one action.
+  const fingerprint = action.giftEventId
+    ? [currentMatchId, 'gift', action.giftEventId]
+    : [
+        currentMatchId,
+        action.userId || action.uniqueId || action.user,
+        action.provinceId || '',
+        action.sourceProvinceId || '',
+        action.type,
+        action.giftValue,
+        action.comment,
+        action.attackType || ''
+      ];
+  const normalizedFingerprint = fingerprint.map(value => String(value).trim().toLowerCase()).join('\u0001');
+  const now = Date.now();
+  const lastReceivedAt = recentActionFingerprints.get(normalizedFingerprint);
+
+  if (lastReceivedAt && now - lastReceivedAt < ACTION_DEDUPLICATION_WINDOW_MS) return true;
+
+  recentActionFingerprints.set(normalizedFingerprint, now);
+  if (recentActionFingerprints.size > 2_000) {
+    for (const [key, receivedAt] of recentActionFingerprints) {
+      if (now - receivedAt >= ACTION_DEDUPLICATION_WINDOW_MS) recentActionFingerprints.delete(key);
+    }
+  }
+  return false;
+}
+
+function isDuplicateMatchLog(matchId, text, className) {
+  const fingerprint = [matchId, text, className || ''].join('\u0001');
+  const now = Date.now();
+  const lastReceivedAt = recentLogFingerprints.get(fingerprint);
+
+  if (lastReceivedAt && now - lastReceivedAt < LOG_DEDUPLICATION_WINDOW_MS) return true;
+
+  recentLogFingerprints.set(fingerprint, now);
+  if (recentLogFingerprints.size > 5_000) {
+    for (const [key, receivedAt] of recentLogFingerprints) {
+      if (now - receivedAt >= LOG_DEDUPLICATION_WINDOW_MS) recentLogFingerprints.delete(key);
+    }
+  }
+  return false;
+}
+
 // API lấy Match ID hiện tại
 app.get('/api/match/current', (req, res) => {
   res.json({
@@ -205,6 +286,10 @@ app.post('/api/log', (req, res) => {
   const { text, className, time, matchId } = req.body;
   const mid = matchId || currentMatchId;
   if (text) {
+    if (isDuplicateMatchLog(mid, text, className)) {
+      return res.status(202).json({ success: true, duplicate: true, matchId: mid });
+    }
+
     const logItem = {
       matchId: mid,
       time: time || new Date().toTimeString().substr(0, 8),
@@ -250,22 +335,73 @@ app.post('/api/logs/reset', (req, res) => {
 });
 
 app.post('/api/action', (req, res) => {
-  const { user, provinceId, sourceProvinceId, type, giftValue, comment, attackType, sessionId } = req.body;
-  broadcast({
-    event: 'action',
-    data: {
-      id: Date.now() + Math.random().toString(36).substr(2, 5),
-      user: user || 'Khách Ẩn Danh',
-      provinceId: provinceId || null,
-      sourceProvinceId: sourceProvinceId || null,
-      type: type || 'comment',
-      giftValue: Number(giftValue) || 1,
-      comment: comment || '',
-      attackType: attackType || null,
-      sessionId: sessionId === 'pentest' ? 'pentest' : 'main-battle',
-      timestamp: Date.now()
-    }
-  });
+  const {
+    user,
+    userId,
+    uniqueId,
+    provinceId,
+    sourceProvinceId,
+    type,
+    giftValue,
+    giftName,
+    giftType,
+    repeatEnd,
+    giftEventId,
+    giftCount,
+    comment,
+    attackType,
+    sessionId,
+    source,
+    avatar,
+    userAvatar
+  } = req.body;
+  const action = {
+    user: user || 'Khách Ẩn Danh',
+    userId: userId || null,
+    uniqueId: uniqueId || null,
+    provinceId: provinceId || null,
+    sourceProvinceId: sourceProvinceId || null,
+    type: type || 'comment',
+    giftValue: Number(giftValue) || 1,
+    giftName: giftName || null,
+    giftType: giftType || null,
+    repeatEnd: repeatEnd === true,
+    giftEventId: giftEventId || null,
+    giftCount: Math.max(1, Number(giftCount) || 1),
+    comment: comment || '',
+    attackType: attackType || null,
+    avatar: avatar || null,
+    userAvatar: userAvatar || null,
+    source: source === 'auto' ? 'auto' : source === 'tiktok-live' ? 'tiktok-live' : 'viewer',
+    sessionId: sessionId === 'pentest' ? 'pentest' : 'main-battle'
+  };
+
+  // TikTok streaks emit intermediate events before the final event. Never
+  // broadcast those events to the game, otherwise the same gift is applied
+  // once for the intermediate packet and again for the final packet.
+  if (isIncompleteGiftStreak(action)) {
+    console.log('[GIFT_STREAK_PENDING] event=' + (action.giftEventId || 'unknown') + ' user=' + action.user + ' gift=' + (action.giftName || 'không xác định') + '; chưa áp dụng.');
+    return res.json({ success: true, pending: true, reason: 'gift-streak-in-progress' });
+  }
+
+  // Every comment is an interactive command: broadcast it immediately so
+  // pressing Enter applies support or launches an attack without batching.
+  if (action.type === 'comment' && action.sessionId === 'main-battle') {
+    broadcastAction(action);
+    return res.json({ success: true, queued: false, immediate: true });
+  }
+
+  if (isDuplicateMainBattleAction(action)) {
+    return res.status(202).json({ success: true, duplicate: true });
+  }
+
+  // Some local simulators and connector versions do not provide an event id.
+  // Assign one only after deduplication so a retried payload is still filtered.
+  if (action.type === 'gift' && !action.giftEventId) {
+    action.giftEventId = createServerGiftEventId();
+  }
+
+  broadcastAction(action);
   res.json({ success: true });
 });
 

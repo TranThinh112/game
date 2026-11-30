@@ -111,11 +111,13 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=gv7QDOsEYqc",
     "startTimeSeconds": 0,
     "durationSeconds": 35,
-    "localAudioUrl": "/maps/vietnam-63/audio/binh_dinh.webm",
+    "localAudioUrl": "/maps/vietnam-63/audio/binh_dinh.tiktok.mp3",
     "initialVolume": 0.1,
     "targetBaseVolume": 78,
     "fadeInMs": 5000,
-    "fadeInDelaySeconds": 13
+    "fadeInDelaySeconds": 9,
+    "sourceType": "tiktok",
+    "sourceUrl": "https://vt.tiktok.com/ZSsyWcjGR/"
   },
   {
     "no": 9,
@@ -241,11 +243,13 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=C8MYPHfVNmY",
     "startTimeSeconds": 0,
     "durationSeconds": 35,
-    "localAudioUrl": "/maps/vietnam-63/audio/dong_nai.webm",
+    "localAudioUrl": "/maps/vietnam-63/audio/dong_nai.tiktok.mp3",
     "initialVolume": 0.1,
     "targetBaseVolume": 78,
     "fadeInMs": 5000,
-    "fadeInDelaySeconds": 13
+    "fadeInDelaySeconds": 7,
+    "sourceType": "tiktok",
+    "sourceUrl": "https://vt.tiktok.com/ZSsynnv6K/"
   },
   {
     "no": 18,
@@ -397,7 +401,7 @@
     "initialVolume": 0.1,
     "targetBaseVolume": 78,
     "fadeInMs": 5000,
-    "fadeInDelaySeconds": 7
+    "fadeInDelaySeconds": 8
   },
   {
     "no": 28,
@@ -793,5 +797,61 @@
     "targetBaseVolume": 78,
     "fadeInMs": 5000,
     "fadeInDelaySeconds": 8
+  },
+  {
+    "no": 89,
+    "provinceName": "Thái Nguyên",
+    "provinceId": "thai_nguyen",
+    "startTimeSeconds": 0,
+    "durationSeconds": 35,
+    "localAudioUrl": "/maps/vietnam-63/audio/thai_nguyen.tiktok.mp3",
+    "initialVolume": 0.1,
+    "targetBaseVolume": 78,
+    "fadeInMs": 5000,
+    "fadeInDelaySeconds": 8,
+    "sourceType": "tiktok",
+    "sourceUrl": "https://vt.tiktok.com/ZSsygxT16/"
+  },
+  {
+    "no": 90,
+    "provinceName": "Lạng Sơn",
+    "provinceId": "lang_son",
+    "startTimeSeconds": 0,
+    "durationSeconds": 35,
+    "localAudioUrl": "/maps/vietnam-63/audio/lang_son.tiktok.mp3",
+    "initialVolume": 0.1,
+    "targetBaseVolume": 78,
+    "fadeInMs": 5000,
+    "fadeInDelaySeconds": 8,
+    "sourceType": "tiktok",
+    "sourceUrl": "https://vt.tiktok.com/ZSsynJdK4/"
+  },
+  {
+    "no": 91,
+    "provinceName": "Phú Yên",
+    "provinceId": "phu_yen",
+    "startTimeSeconds": 0,
+    "durationSeconds": 35,
+    "localAudioUrl": "/maps/vietnam-63/audio/phu_yen.tiktok.mp3",
+    "initialVolume": 0.1,
+    "targetBaseVolume": 78,
+    "fadeInMs": 5000,
+    "fadeInDelaySeconds": 8,
+    "sourceType": "tiktok",
+    "sourceUrl": "https://vt.tiktok.com/ZSsyt3het/"
+  },
+  {
+    "no": 92,
+    "provinceName": "Quảng Nam",
+    "provinceId": "quang_nam",
+    "startTimeSeconds": 0,
+    "durationSeconds": 35,
+    "localAudioUrl": "/maps/vietnam-63/audio/quang_nam.tiktok.mp3",
+    "initialVolume": 0.1,
+    "targetBaseVolume": 78,
+    "fadeInMs": 5000,
+    "fadeInDelaySeconds": 8,
+    "sourceType": "tiktok",
+    "sourceUrl": "https://vt.tiktok.com/ZSsyn4AM3/"
   }
 ]
