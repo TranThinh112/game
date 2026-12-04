@@ -1,7 +1,44 @@
 
+let finishAutoRestartTimer = null;
+let finishAutoRestartRemaining = 0;
+
+function cancelFinishAutoRestart() {
+  if (finishAutoRestartTimer) {
+    clearInterval(finishAutoRestartTimer);
+    finishAutoRestartTimer = null;
+  }
+  finishAutoRestartRemaining = 0;
+}
+
+function startFinishAutoRestart() {
+  cancelFinishAutoRestart();
+  finishAutoRestartRemaining = 10;
+
+  const button = document.querySelector("#match-finish-popup .match-finish-new");
+  const updateButton = () => {
+    if (button) button.textContent = `⚔️ VÁN MỚI SAU ${finishAutoRestartRemaining}S`;
+  };
+  updateButton();
+
+  finishAutoRestartTimer = setInterval(() => {
+    finishAutoRestartRemaining -= 1;
+    updateButton();
+    if (finishAutoRestartRemaining <= 0) {
+      cancelFinishAutoRestart();
+      startNewMatchFromFinish();
+    }
+  }, 1000);
+}
+
 function showMatchFinishPopup() {
   const el = document.getElementById("match-finish-popup");
   if (!el) return;
+
+  cancelFinishAutoRestart();
+
+  // Keep the finished screen focused on the map instead of stale live rankings.
+  const mapLeaderboards = document.querySelector(".map-top5-overlay");
+  if (mapLeaderboards) mapLeaderboards.classList.add("match-finished-hidden");
 
   // Restore the action dialog; victory details belong to the separate victory modal.
   const box = el.querySelector(".match-finish-box");
@@ -17,6 +54,7 @@ function showMatchFinishPopup() {
       </div>`;
   }
   el.classList.add("active");
+  startFinishAutoRestart();
 }
 window.showMatchFinishPopup = showMatchFinishPopup;
 
@@ -86,7 +124,9 @@ function updateFinishCulturePopup(data) {
     supportPanel.className = "match-finish-rear-support";
     panel.insertAdjacentElement("afterend", supportPanel);
   }
-  supportPanel.className = "match-finish-rear-support victory-rear-support";
+  // Keep the final-match panel distinct from the legacy victory modal panel.
+  // Both can exist briefly while the finish transition is running.
+  supportPanel.className = "match-finish-rear-support";
   const supporters = Array.isArray(window._activeVictoryRearSupport) ? window._activeVictoryRearSupport : [];
   supportPanel.innerHTML = `<div class="match-finish-rear-support-title">🛡️ HẬU PHƯƠNG VỮNG CHẮC:</div>${supporters.length ? `<div class="match-finish-rear-support-list">${supporters.map(item => {
     const viewer = escapeHtml(item.viewer || "Khán giả");
@@ -100,14 +140,17 @@ function updateFinishCulturePopup(data) {
 }
 window.updateFinishCulturePopup = updateFinishCulturePopup;
 function hideMatchFinishPopup() {
+  cancelFinishAutoRestart();
   const el = document.getElementById("match-finish-popup");
   if (el) el.classList.remove("active");
 }
 function startNewMatchFromFinish() {
+  cancelFinishAutoRestart();
   hideMatchFinishPopup();
   resetNewMatch(true);
 }
 function returnHomeFromFinish() {
+  cancelFinishAutoRestart();
   hideMatchFinishPopup();
   resetNewMatch(true);
   window.currentSelectedMapId = "vietnam_63";

@@ -31,7 +31,14 @@ test.beforeEach(async ({ page }) => {
   page.__hpConsoleErrors = [];
   page.on('pageerror', error => page.__hpPageErrors.push(String(error)));
   page.on('console', message => { if (message.type() === 'error') page.__hpConsoleErrors.push(message.text()); });
-  await page.goto('/#/battle', { waitUntil: 'networkidle' });
+  // The app keeps a WebSocket open, so networkidle can never be reached reliably.
+  await page.goto('/#/battle', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() =>
+    typeof resetNewMatch === 'function' &&
+    typeof onProvinceConquered === 'function' &&
+    Array.isArray(provinces) &&
+    provinces.length > 0
+  );
   await installRuntimeBridge(page);
 });
 

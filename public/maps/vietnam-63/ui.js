@@ -64,7 +64,7 @@
     const hud = document.createElement('div');
     hud.id = 'strike-unlock-hud';
     hud.className = 'strike-unlock-hud';
-    hud.innerHTML = '<span class="strike-unlock-icon">✈️</span><span class="strike-unlock-icon">⚓</span><span class="strike-unlock-bases">(HCM, HN)</span><strong class="strike-unlock-countdown" id="strike-unlock-countdown">03:00</strong>';
+    hud.innerHTML = '<div class="strike-unlock-locked"><span class="strike-unlock-icon">✈️</span><span class="strike-unlock-icon">⚓</span><span class="strike-unlock-bases">(HCM, HN)</span><strong class="strike-unlock-countdown" id="strike-unlock-countdown">03:00</strong></div><div class="strike-unlock-ready"><div>HCM <span id="strike-hcm-mb">MB SẴN SÀNG</span> · <span id="strike-hcm-tc">TC SẴN SÀNG</span></div><div>HN&nbsp;&nbsp; <span id="strike-hn-mb">MB SẴN SÀNG</span> · <span id="strike-hn-tc">TC SẴN SÀNG</span></div></div>';
     const live = document.getElementById('live') || document.body;
     live.appendChild(hud);
 
@@ -84,6 +84,19 @@
       const clock = document.getElementById('strike-unlock-countdown');
       if(clock) clock.textContent = unlocked ? 'SẴN SÀNG' : String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
       hud.classList.toggle('ready', unlocked);
+      const status = typeof window.getMajorStrikeCooldownStatus === 'function' ? window.getMajorStrikeCooldownStatus() : null;
+      const setStatus = (id, label, value, mode) => {
+        const element = document.getElementById(id);
+        if(!element) return;
+        element.textContent = mode + ' ' + (value > 0 ? String(value).padStart(2, '0') + 's' : 'SẴN SÀNG');
+        element.classList.toggle('cooldown', value > 0);
+      };
+      if(status){
+        const hcm = status.rows.find(row => row.id === 'tp_hcm');
+        const hn = status.rows.find(row => row.id === 'ha_noi');
+        if(hcm){ setStatus('strike-hcm-mb', 'HCM', hcm.MB, 'MB'); setStatus('strike-hcm-tc', 'HCM', hcm.TC, 'TC'); }
+        if(hn){ setStatus('strike-hn-mb', 'HN', hn.MB, 'MB'); setStatus('strike-hn-tc', 'HN', hn.TC, 'TC'); }
+      }
     };
     update();
     setInterval(update, 1000);

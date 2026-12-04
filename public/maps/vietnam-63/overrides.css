@@ -26,14 +26,80 @@
     top: 104px;
     left: 14px;
     right: 14px;
-    max-height: 92px;
+    max-height: 48px;
     overflow: hidden;
     border-radius: 12px;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
   }
   #conquer-banner-box .conquer-banner {
+    width: calc(100% - 20px);
+    max-width: calc(100% - 20px);
+    box-sizing: border-box;
+    min-height: 34px;
+    padding: 5px 9px;
+    gap: 6px;
+    border-radius: 9px;
+    border: 1px solid rgba(56, 189, 248, .58) !important;
+    background: linear-gradient(135deg, rgba(8, 20, 39, .96), rgba(20, 18, 34, .94));
+    box-shadow: 0 5px 16px rgba(0, 0, 0, .38), inset 0 0 10px rgba(56, 189, 248, .08) !important;
+    animation: conquerBannerReveal .25s ease-out both !important;
     transform-origin: center top;
-    animation-name: conquerBannerReveal, bannerPulse;
   }
+  #conquer-banner-box .conquer-icon {
+    font-size: 16px;
+  }
+  #conquer-banner-box .conquer-content {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #conquer-banner-box .conquer-desc {
+    display: -webkit-box;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    font-size: 10px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  #conquer-banner-box .conquer-highlight-tgt {
+    color: #fb7185;
+    text-decoration: none;
+    text-shadow: 0 0 7px rgba(244, 63, 94, .35);
+  }
+  #conquer-banner-box .conquer-highlight-src {
+    color: #67e8f9;
+    text-shadow: 0 0 7px rgba(34, 211, 238, .35);
+  }
+
+  /* Remove the legacy gold outline from the sudden-death layer as well. */
+  #sudden-death-banner {
+    border-color: rgba(248, 113, 113, .72) !important;
+    box-shadow: 0 0 28px rgba(239, 68, 68, .42) !important;
+  }
+
+  /* The reset slot now hosts the single pause/resume control. */
+  .risk-panel > .card:has(#autoBtn) #btnPauseMatch {
+    width: 100%;
+    margin-top: 1px;
+    min-height: 29px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(245, 158, 11, .65);
+    background: linear-gradient(135deg, #92400e, #d97706);
+    color: #fff7ed;
+  }
+  .risk-panel > .card:has(#autoBtn) #btnPauseMatch.is-paused {
+    border-color: rgba(34, 197, 94, .75);
+    background: linear-gradient(135deg, #166534, #16a34a);
+  }
+
   @keyframes conquerBannerReveal {
     from { opacity: 0; transform: scale(.96); }
     to { opacity: 1; transform: scale(1); }
@@ -141,8 +207,8 @@
     flex-direction: column;
     gap: 5px;
     margin-top: 7px;
-    max-height: 92px;
-    overflow-y: auto;
+    max-height: 72px;
+    overflow-y: hidden;
   }
   .match-finish-rear-support-item {
     display: grid;
@@ -199,7 +265,7 @@
     flex-direction: column;
     gap: 5px;
     margin-top: 7px;
-    max-height: 96px;
+    max-height: 80px;
     overflow-y: auto;
   }
   .victory-rear-support-item {
@@ -522,8 +588,9 @@
     transform: none;
   }
   .map-rear5-row {
-    grid-template-columns: 22px minmax(0, 1fr);
+    grid-template-columns: 22px minmax(0, 1fr) 58px;
     justify-content: space-between;
+    min-height: 24px;
   }
   .map-rear5-row > span:first-child {
     display: flex;
@@ -532,6 +599,147 @@
   .map-rear5-row .map-rear5-hp {
     justify-self: end;
   }
+  .map-rear5-body,
+  #map-rear5-body {
+    min-height: 120px;
+  }
+  .map-rear5-province {
+    display: block;
+    overflow: hidden;
+    color: #f8fafc;
+    font-size: 8px;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .map-rear5-detail {
+    display: block;
+    color: #94a3b8;
+    font-size: 7px;
+    line-height: 1.1;
+  }
+  .map-rear5-placeholder {
+    opacity: .42;
+  }
+
+  /* Compact map leaderboards: keep both tables narrow and stable. */
+  .map-top5-overlay {
+    width: 180px;
+    padding: 5px;
+    right: 7px;
+    bottom: 40px;
+    border-color: rgba(56, 189, 248, .24);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .24);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity .45s ease, visibility 0s linear 0s;
+  }
+  .map-top5-overlay.match-finished-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .45s ease, visibility 0s linear .45s;
+  }
+  .map-rear5-section,
+  .map-top5-section {
+    padding: 4px 5px;
+    box-shadow: none;
+  }
+  .map-rear5-title,
+  .map-top5-title {
+    margin-bottom: 3px;
+    font-size: 8px;
+    letter-spacing: .15px;
+  }
+  .map-rear5-row {
+    grid-template-columns: 18px minmax(0, 1fr) 50px;
+    gap: 3px;
+    min-height: 18px;
+    padding: 0;
+  }
+  .map-rear5-avatar {
+    width: 14px;
+    height: 14px;
+    font-size: 7px;
+  }
+  .map-rear5-province {
+    font-size: 7px;
+    line-height: 1.1;
+  }
+  .map-rear5-plate {
+    color: #38bdf8;
+    font-size: 7px;
+  }
+  .map-rear5-hp {
+    font-size: 9px;
+  }
+  .map-top5-row {
+    grid-template-columns: 12px minmax(0, 1fr) 23px 48px;
+    gap: 2px;
+    min-height: 19px;
+    padding: 0;
+    font-size: 7px;
+  }
+  .map-top5-row .plate,
+  .map-top5-row .hp {
+    font-size: 7px;
+  }
+
+  /* Stream-safe numerals: fixed-width digits stay legible after OBS/TikTok scaling. */
+  .map-top5-overlay,
+  .map-top5-overlay * ,
+  .header-stats-badge,
+  .match-timer-badge,
+  .hpbar,
+  .rank-table {
+    text-rendering: geometricPrecision;
+    font-synthesis: none;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  .map-rear5-hp,
+  .map-top5-row .rank,
+  .map-top5-row .plate,
+  .map-top5-row .hp,
+  .header-stats-badge strong,
+  .match-timer-badge strong,
+  .hp-name span:last-child,
+  .rank-num {
+    font-family: 'Chakra Petch', 'Arial Narrow', sans-serif !important;
+    font-weight: 800 !important;
+    letter-spacing: .15px;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .9);
+    -webkit-font-smoothing: antialiased;
+  }
+  .map-rear5-hp {
+    font-size: 9px !important;
+    color: #86efac !important;
+  }
+  .map-top5-row .rank,
+  .map-top5-row .plate,
+  .map-top5-row .hp {
+    font-size: 9px !important;
+  }
+  .header-stats-badge strong {
+    font-size: 13px !important;
+    color: #7dd3fc !important;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .9);
+  }
+  .match-timer-badge strong {
+    font-size: 14px !important;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .9) !important;
+  }
+  .hp-name span:last-child {
+    color: #f8fafc !important;
+    font-size: 10px !important;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .9);
+  }
+  .rank-table td,
+  .rank-table td:nth-child(1),
+  .rank-table td:nth-child(3) {
+    font-variant-numeric: tabular-nums lining-nums;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .9);
+  }
 
   /* HUD khóa MB/TC đặt gần khu vực sao ở góc trái bản đồ. */
   .strike-unlock-hud {
@@ -539,27 +747,54 @@
     z-index: 24;
     top: 104px;
     left: 17px;
-    width: 168px;
-    min-width: 168px;
-    padding: 4px 8px;
+    width: 220px;
+    min-width: 220px;
+    padding: 7px 10px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
+    gap: 7px;
     border: 1px solid rgba(148, 163, 184, .24);
     border-radius: 9px;
     background: rgba(4, 12, 27, .42);
     backdrop-filter: blur(8px);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, .2), inset 0 0 10px rgba(56, 189, 248, .035);
+    box-shadow: 0 3px 9px rgba(0, 0, 0, .16), inset 0 0 7px rgba(56, 189, 248, .025);
     pointer-events: none;
+    opacity: 1;
+    visibility: visible;
+    transition: opacity .45s ease, visibility 0s linear 0s;
   }
   .strike-unlock-icon {
     font-size: 15px;
-    filter: drop-shadow(0 0 5px rgba(56, 189, 248, .65));
+    filter: drop-shadow(0 0 3px rgba(56, 189, 248, .4));
+  }
+  .strike-unlock-locked {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .strike-unlock-ready {
+    display: none;
+    color: #cbd5e1;
+    font: 800 10px/1.5 'Chakra Petch', sans-serif;
+    white-space: nowrap;
+  }
+  .strike-unlock-hud.ready .strike-unlock-locked {
+    display: none;
+  }
+  .strike-unlock-hud.ready .strike-unlock-ready {
+    display: block;
+  }
+  .strike-unlock-ready span {
+    color: #4ade80;
+  }
+  .strike-unlock-ready span.cooldown {
+    color: #fbbf24;
   }
   .strike-unlock-bases {
     color: #cbd5e1;
-    font: 800 8px 'Chakra Petch', sans-serif;
+    font: 800 10px 'Chakra Petch', sans-serif;
     white-space: nowrap;
   }
   .strike-unlock-countdown {
@@ -568,7 +803,7 @@
     letter-spacing: .5px;
     flex-shrink: 0;
     white-space: nowrap;
-    text-shadow: 0 0 9px rgba(251, 191, 36, .55);
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .8);
   }
   .strike-unlock-hud.ready {
     border-color: rgba(74, 222, 128, .6);
@@ -588,20 +823,41 @@
   .strike-guide {
     position: absolute;
     z-index: 24;
-    top: 137px;
+    top: 166px;
     left: 17px;
-    width: 260px;
-    padding: 5px 5px;
-    border: 1px solid rgba(148, 163, 184, .2);
+    width: 240px;
+    padding: 4px 5px;
+    border: 1px solid rgba(148, 163, 184, .14);
     border-radius: 8px;
     background: rgba(4, 12, 27, .46);
     backdrop-filter: blur(8px);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, .18), inset 0 0 10px rgba(56, 189, 248, .03);
+    box-shadow: 0 3px 9px rgba(0, 0, 0, .14), inset 0 0 7px rgba(56, 189, 248, .02);
     pointer-events: none;
     color: #cbd5e1;
-    font: 700 12px/1.4 'Chakra Petch', sans-serif;
+    font: 700 9px/1.15 'Chakra Petch', sans-serif;
     letter-spacing: -.2px;
     white-space: nowrap;
+    opacity: 1;
+    visibility: visible;
+    transition: opacity .45s ease, visibility 0s linear 0s;
+  }
+  .strike-guide > div:not(.strike-guide-note) {
+    display: block;
+    margin-right: 0;
+    white-space: nowrap;
+  }
+  .strike-guide-note {
+    display: block;
+    margin-top: 2px;
+    color: #facc15;
+    font-size: 8px;
+    white-space: normal;
+  }
+  .strike-unlock-hud.match-finished-hidden,
+  .strike-guide.match-finished-hidden {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .45s ease, visibility 0s linear .45s;
   }
   .strike-guide b {
     color: #f8fafc;
