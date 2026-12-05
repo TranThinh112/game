@@ -127,11 +127,13 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=0YRNMcDsNpA",
     "startTimeSeconds": 0,
     "durationSeconds": 35,
-    "localAudioUrl": "/maps/vietnam-63/audio/binh_duong.webm",
+    "localAudioUrl": "/maps/vietnam-63/audio/binh_duong.tiktok.mp3",
     "initialVolume": 0.1,
     "targetBaseVolume": 78,
     "fadeInMs": 5000,
-    "fadeInDelaySeconds": 13
+    "fadeInDelaySeconds": 8,
+    "sourceType": "tiktok",
+    "sourceUrl": "https://www.tiktok.com/@mientay_westside/video/7652653924163407125"
   },
   {
     "no": 10,
@@ -155,11 +157,13 @@
     "youtubeUrl": "https://www.youtube.com/watch?v=0ExLOyrxHTs",
     "startTimeSeconds": 0,
     "durationSeconds": 35,
-    "localAudioUrl": "/maps/vietnam-63/audio/binh_thuan.webm",
+    "localAudioUrl": "/maps/vietnam-63/audio/binh_thuan.tiktok.mp3",
     "initialVolume": 0.1,
-    "targetBaseVolume": 78,
+    "targetBaseVolume": 76,
     "fadeInMs": 5000,
-    "fadeInDelaySeconds": 13
+    "fadeInDelaySeconds": 10,
+    "sourceType": "tiktok",
+    "sourceUrl": "https://www.tiktok.com/@g5r.house/video/7520162267850165511"
   },
   {
     "no": 12,
@@ -853,5 +857,19 @@
     "fadeInDelaySeconds": 8,
     "sourceType": "tiktok",
     "sourceUrl": "https://vt.tiktok.com/ZSsyn4AM3/"
+  },
+  {
+    "no": 93,
+    "provinceName": "Ninh Thuận",
+    "provinceId": "ninh_thuan",
+    "sourceType": "tiktok",
+    "sourceUrl": "https://www.tiktok.com/@hungchien09/video/7712020306596039954",
+    "startTimeSeconds": 0,
+    "durationSeconds": 35,
+    "localAudioUrl": "/maps/vietnam-63/audio/ninh_thuan.tiktok.mp3",
+    "initialVolume": 0.1,
+    "targetBaseVolume": 78,
+    "fadeInMs": 5000,
+    "fadeInDelaySeconds": 8
   }
 ]

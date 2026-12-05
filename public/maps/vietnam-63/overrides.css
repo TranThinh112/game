@@ -265,8 +265,8 @@
     flex-direction: column;
     gap: 5px;
     margin-top: 7px;
-    max-height: 80px;
-    overflow-y: auto;
+    max-height: none;
+    overflow: visible;
   }
   .victory-rear-support-item {
     display: grid;
@@ -601,7 +601,7 @@
   }
   .map-rear5-body,
   #map-rear5-body {
-    min-height: 120px;
+    min-height: 0;
   }
   .map-rear5-province {
     display: block;
@@ -652,6 +652,20 @@
     font-size: 8px;
     letter-spacing: .15px;
   }
+  .map-top5-title > span:last-child {
+    font-size: 0;
+    display: inline-flex;
+    gap: 18px;
+    color: #94a3b8;
+  }
+  .map-top5-title > span:last-child::before {
+    content: 'SL';
+    font-size: 7px;
+  }
+  .map-top5-title > span:last-child::after {
+    content: 'HP';
+    font-size: 7px;
+  }
   .map-rear5-row {
     grid-template-columns: 18px minmax(0, 1fr) 50px;
     gap: 3px;
@@ -675,13 +689,14 @@
     font-size: 9px;
   }
   .map-top5-row {
-    grid-template-columns: 12px minmax(0, 1fr) 23px 48px;
+    grid-template-columns: 12px minmax(0, 1fr) 23px 18px 48px;
     gap: 2px;
     min-height: 19px;
     padding: 0;
     font-size: 7px;
   }
   .map-top5-row .plate,
+  .map-top5-row .territory,
   .map-top5-row .hp {
     font-size: 7px;
   }
@@ -717,13 +732,34 @@
   }
   .map-top5-row .rank,
   .map-top5-row .plate,
+  .map-top5-row .territory,
   .map-top5-row .hp {
     font-size: 9px !important;
+  }
+  .map-top5-row .territory {
+    color: #cbd5e1;
+    text-align: center;
   }
   .header-stats-badge strong {
     font-size: 13px !important;
     color: #7dd3fc !important;
     text-shadow: 0 1px 0 rgba(0, 0, 0, .9);
+  }
+  .match-id-badge {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    padding: 4px 8px;
+    border: 1px solid rgba(103, 232, 249, .9);
+    border-radius: 7px;
+    background: linear-gradient(135deg, rgba(8, 47, 73, .98), rgba(14, 116, 144, .82));
+    color: #ecfeff;
+    font: 900 9px/1 'Chakra Petch', sans-serif;
+    letter-spacing: .55px;
+    white-space: nowrap;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .9), 0 0 8px rgba(103, 232, 249, .65);
+    box-shadow: 0 0 10px rgba(34, 211, 238, .28), inset 0 0 6px rgba(165, 243, 252, .12);
   }
   .match-timer-badge strong {
     font-size: 14px !important;
@@ -1001,4 +1037,13 @@
       grid-template-rows: repeat(3, minmax(120px, 1fr));
       overflow-y: auto;
     }
+  }
+
+  .war-log-box .log-status-fail {
+    color: #f87171 !important;
+    font-weight: 800;
+  }
+
+  .war-log-box .log-status-success {
+    color: #cbd5e1;
   }

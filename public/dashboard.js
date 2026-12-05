@@ -1209,6 +1209,14 @@ function handleRoute() {
     const battleMapId = hash.replace(/^#\/(?:battle|pentest)\//, "").trim() || "vietnam_63";
     window.currentSelectedMapId = battleMapId;
 
+    if(hash.startsWith("#/battle")){
+      const preserveFreshPending = window._battleRouteFresh === true;
+      window._battleRouteFresh = false;
+      setTimeout(() => {
+        if(typeof window.syncCurrentMatchRoute === "function") window.syncCurrentMatchRoute({ renewIfIdle: !preserveFreshPending, resetPending: true });
+      }, 0);
+    }
+
     document.body.classList.remove("dashboard-mode");
 
     document.body.classList.add("battle-mode");
@@ -1546,9 +1554,11 @@ function launchBattleGame() {
 
   console.log("[ROUTER] Launching battle game for map:", mapId);
 
-  if(typeof window.resetNewMatch === "function") window.resetNewMatch(true, true);
   window._battleRouteFresh = true;
-  navigateTo("#/battle/" + mapId);
+  const resetPromise = typeof window.resetNewMatch === 'function'
+    ? window.resetNewMatch(true)
+    : Promise.resolve();
+  Promise.resolve(resetPromise).finally(() => navigateTo("#/battle/" + mapId));
 
 }
 

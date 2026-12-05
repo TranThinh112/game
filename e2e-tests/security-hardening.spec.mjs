@@ -8,7 +8,7 @@ test.describe('Security hardening', () => {
       const payload = '<img src=x onerror="window.__chatXss = true">';
       window.__chatXss = false;
       handleAction({ user: payload, comment: payload, type: 'comment' });
-      const message = document.querySelector('#chat-stream .msg:last-child');
+      const message = document.querySelector('#viewer-comment-stream .msg:last-child');
       return {
         hasImage: Boolean(message?.querySelector('img')),
         text: message?.textContent || '',
